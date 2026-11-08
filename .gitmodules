@@ -1,0 +1,9 @@
+[submodule "calibration-s-d"]
+	path = calibration-s-d
+	url = https://github.com/balazs-bamer/calibration-s-d.git
+[submodule "gismo"]
+	path = gismo
+	url = https://github.com/gismo/gismo.git
+[submodule "itomProject"]
+	path = itomProject
+	url = https://github.com/itom-project/itomProject.git
