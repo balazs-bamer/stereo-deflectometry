@@ -20,7 +20,7 @@ if(NOT EXISTS "${ITOM_SOURCE_DIR}/itom/CMakeLists.txt")
 endif()
 
 # itom gets the same Qt and OpenCV, so its libraries and plugins are ABI compatible with ours.
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets UiPlugin) # UiPlugin: interface of the plot plugins
 find_package(OpenCV REQUIRED COMPONENTS core)
 
 # Eigen 5, header-only. EIGEN5_ROOT is an install prefix or an unpacked source tree, both work.
@@ -71,7 +71,17 @@ else()
     set(ITOM_V4L2_ARGS -DPLUGIN_V4L2:BOOL=OFF)
 endif()
 
-set(ITOM_LIBRARIES dataobject itomCommonLib itomCommonQtLib addinmanager)
+# The plotly plot needs Qt WebEngine, a large optional dependency. Same scheme as V4L2.
+find_package(Qt6 QUIET COMPONENTS WebEngineWidgets)
+if(Qt6WebEngineWidgets_FOUND)
+    message(STATUS "itom plotlyPlot designer plugin: on")
+    set(ITOM_PLOTLY_ARGS -DPLUGIN_plotlyPlot:BOOL=ON)
+else()
+    message(STATUS "itom plotlyPlot designer plugin: off (Qt6 WebEngineWidgets not found)")
+    set(ITOM_PLOTLY_ARGS -DPLUGIN_plotlyPlot:BOOL=OFF)
+endif()
+
+set(ITOM_LIBRARIES dataobject itomCommonLib itomCommonQtLib itomCommonPlotLib addinmanager itomFigureOrganizer)
 set(ITOM_LIBRARY_FILES "")
 foreach(library IN LISTS ITOM_LIBRARIES)
     list(APPEND ITOM_LIBRARY_FILES
@@ -90,13 +100,15 @@ ExternalProject_Add(itomProject
         -DBUILD_QTVERSION:STRING=Qt6
         -DBUILD_WITH_PCL:BOOL=OFF              # no point clouds, saves the PCL and VTK dependency
         -DBUILD_WITH_HELPVIEWER:BOOL=OFF       # qitom help viewer, needs Qt WebEngine
-        -DBUILD_ITOM_DESIGNERPLUGINS:BOOL=OFF  # plots and widgets for qitom, unused without its plot API
+        -DBUILD_ITOM_DESIGNERPLUGINS:BOOL=ON   # plots and widgets, served by ito::StandaloneGraphApi
+        -DPLUGIN_itomIsoGLFigurePlugin:BOOL=OFF # uses QGLWidget (qgl.h), which Qt 6 removed
         -DBUILD_UNITTEST:BOOL=OFF
         -DCONSIDER_GIT_SVN:BOOL=OFF            # otherwise qitom regenerates its version header every build
         -DPLUGIN_SerialIO:BOOL=OFF             # includes <qtime>, which only resolves on case-insensitive file systems
         -DPLUGIN_GLDisplay:BOOL=ON             # full-screen pattern displays
         -DPLUGIN_dispWindow:BOOL=ON
         ${ITOM_V4L2_ARGS}
+        ${ITOM_PLOTLY_ARGS}
         ${ITOM_CMAKE_ARGS}                     # last, so these override the settings above
     CMAKE_CACHE_ARGS
         "-DCMAKE_PREFIX_PATH:STRING=${CMAKE_PREFIX_PATH}" # a list, which CMAKE_ARGS would split
@@ -135,14 +147,18 @@ target_include_directories(deflectometry SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
 
 target_compile_definitions(deflectometry PRIVATE
     DEFLECTOMETRY_ITOM_PLUGIN_DIR="${ITOM_APP_DIR}/plugins"
+    DEFLECTOMETRY_ITOM_DESIGNER_DIR="${ITOM_APP_DIR}/designer"
 )
 
 target_link_libraries(deflectometry PRIVATE
+    itom::itomFigureOrganizer
     itom::addinmanager
+    itom::itomCommonPlotLib
     itom::itomCommonQtLib
     itom::itomCommonLib
     itom::dataobject
     Qt6::Widgets
+    Qt6::UiPlugin
     ${OpenCV_LIBS}
     Eigen3::Eigen
 )
