@@ -6,4 +6,4 @@
 	url = https://github.com/gismo/gismo.git
 [submodule "itomProject"]
 	path = itomProject
-	url = https://github.com/itom-project/itomProject.git
+	url = https://github.com/balazs-bamer/itomProject.git
