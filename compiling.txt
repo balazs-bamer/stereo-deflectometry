@@ -1,0 +1,13 @@
+Deflectometry:
+make -S ../stereo-deflectometry/src -B . -DEIGEN5_ROOT=/opt/alk/eigen-5.0.1
+
+Itom only:
+
+# itom (from ~/munka/deflectometry/build-only-itom):
+ccmake -S ../stereo-deflectometry/itomProject -B . -DFREETYPE_INCLUDE_DIR_ft2build=/usr/include/freetype2 -DFREETYPE_INCLUDE_DIR_freetype2=/usr/include/freetype2 -DFREETYPE_LIBRARY_RELEASE=/usr/lib/x86_64-linux-gnu/libfreetype.so -C ../stereo-deflectometry/cmake-init-itom-firstgood.txt
+
+# save cmake settings:
+# cmake -N -LA | tail -n+2 | sed -r 's/^([^:]+):([A-Z]+)=(.*)/set(\1 "\3" CACHE \2 "")/' >cmake-init.txt
+
+# load cmake settings:
+# -C cmake-init.txt
