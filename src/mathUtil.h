@@ -1,0 +1,240 @@
+#ifndef MATHUTIL_H
+#define MATHUTIL_H
+
+#include "Eigen/Dense"
+#include <functional>
+#include <cassert>
+#include <limits>
+#include <vector>
+#include <array>
+
+
+double signum(double const aValue);
+
+template<class Func>
+double binarySearch(double const aLower, double const aUpper, double const aEpsilon, Func& aLambda) {
+  bool signLower = aLambda(aLower);
+  double lower = aLower;
+  double upper = aUpper;
+  double result = (lower + upper) / 2.0;
+  while(upper - lower > aEpsilon) {
+    bool now = aLambda(result);
+    if(now == signLower) {
+      lower = result;
+    }
+    else {
+      upper = result;
+    }
+    result = (lower + upper) / 2.0;
+  }
+  return result;
+}
+
+// https://extremelearning.com.au/unreasonable-effectiveness-of-quasirandom-sequences/
+class QuasiRandom final {
+private:
+  std::vector<double> mAlphas;
+  double              mIndex;
+
+public:
+  QuasiRandom(uint32_t aDims, uint32_t aSeed = 1u) : mIndex(aSeed) {
+    auto lambda = [aDims](double const aValue){ return std::pow(aValue, aDims + 1.0) > aValue + 1.0; };
+    auto const root = binarySearch<>(1.0, 2.0, 1e-12, lambda);
+    auto next = 1.0 / root;
+    for(uint32_t i = 0u; i < aDims; ++i) {
+      mAlphas.push_back(next);
+      next /= root;
+    }
+  }
+
+  void reset(uint32_t aSeed = 1u) { mIndex = aSeed; }
+
+  double draw() {
+    assert(mAlphas.size() == 1u);
+    return std::fmod(mIndex++ * mAlphas[0u], 1.0);
+  }
+
+  void draw(std::vector<double>& aResult) {
+    assert(aResult.size() >= mAlphas.size());
+    std::transform(mAlphas.cbegin(), mAlphas.cend(), aResult.begin(), [this](double const aAlpha){ return std::fmod(mIndex * aAlpha, 1.0); });
+    ++mIndex;
+  }
+
+  std::vector<double> operator()() {
+    std::vector<double> result(mAlphas.size(), 0.0);
+    draw(result);
+    return result;
+  }
+};
+
+class Polynomial final {
+private:
+  std::vector<double> mCoeffs;
+
+public:
+  Polynomial() = default;
+  Polynomial(std::vector<double> const& aCoeffs) : mCoeffs(aCoeffs) {}
+
+  Polynomial& operator=(std::vector<double> const& aCoeffs) {
+    mCoeffs = aCoeffs;
+    return *this;
+  }
+
+  double operator()(double const aX) const {
+    double result = 0.0;
+    auto it = mCoeffs.crbegin();
+    if(it != mCoeffs.crend()) {
+      result += *it;
+      ++it;
+      while(it != mCoeffs.crend()) {
+        result *= aX;
+        result += *it;
+        ++it;
+      }
+    }
+    else {} // nothing to do
+    return result;
+  }
+};
+
+class PolynomApprox final {
+public:
+  struct Var {
+    double const * const mSamples;
+    uint32_t const       mDegree;
+
+    Var(double const * const aSamples, uint32_t const aDegree) : mSamples(aSamples), mDegree(aDegree) {}
+    Var(std::vector<double> const& aSamples, uint32_t const aDegree) : mSamples(aSamples.data()), mDegree(aDegree) {}  // aDegree < 2*sqrt(aSamples.size()) for well-conditioned polynoms.
+  };
+
+private:
+  uint32_t                         mTotalCoeffCount;
+  uint32_t                         mVariableCount;
+  std::vector<uint32_t>            mCumulativeCoeffCounts;
+  std::vector<uint32_t>            mDegrees;               // For all the outer vectors, the variables follow each other as in the API parameter list.
+  std::vector<double>              mXmins;                 // The first variable will be expanded directly using Horner's rule.
+  std::vector<double>              mSpanOriginals;
+  double                           mSpanFactor;
+  double                           mSpanStart;
+  Eigen::VectorXd                  mCoefficients;
+  double                           mRrmsError;    // https://stats.stackexchange.com/questions/413209/is-there-something-like-a-root-mean-square-relative-error-rmsre-or-what-is-t
+
+  mutable std::vector<uint32_t>            mActualExponents;        // Just to avoid re-allocating it for each evaluation.
+  mutable std::vector<std::vector<double>> mActualPowers;           // Just to avoid re-allocating it for each evaluation.
+
+public:
+  PolynomApprox() : mTotalCoeffCount(0u) {}
+  PolynomApprox(uint32_t const aSampleCount, double const * const aSamplesY, std::initializer_list<Var> aVarsX);
+
+  PolynomApprox(std::vector<double> const& aSamplesY, std::initializer_list<Var> aVarsX) : PolynomApprox(aSamplesY.size(), aSamplesY.data(), aVarsX) {}
+
+  PolynomApprox(PolynomApprox const&) = default;
+  PolynomApprox(PolynomApprox &&) = default;
+  PolynomApprox& operator=(PolynomApprox const&) = default;
+  PolynomApprox& operator=(PolynomApprox &&) = default;
+
+  double getRrmsError() const { return mRrmsError; }
+
+  double eval(std::initializer_list<double> const& aVariables) const {
+    std::vector<double> variables;  // Hope they fit in the default reserve. Probably yes.
+    for(auto d : aVariables) {
+      variables.push_back(d);
+    }
+    return eval(variables);
+  }
+
+  double eval(std::vector<double> const& aVariables) const;
+
+  double eval(double const aX) const { return eval(normalize(aX, 0u), 0u); }
+
+private:
+  double normalize(double const aX, uint32_t const aIndex) const { return mSpanStart + mSpanFactor * (aX - mXmins[aIndex]) / mSpanOriginals[aIndex]; }
+
+  double eval(double const aX, uint32_t const aOffset) const;
+
+  // based on Table 1 of Condition number of Vandermonde matrix in least-squares polynomial fitting problems
+  static constexpr double getXspan(double const aDegree) { // Optimal for big sample counts
+    return 1.90313131 + aDegree * (-0.23114312 + aDegree * (0.02573205 - aDegree * 0.00098032));
+  }
+};
+
+// From Numerical recipes 3rd edition, 5.7
+// aFunc takes x and h separately, and returns f(x-h), f(x+h)
+template<class Func, class Real=double>
+std::pair<Real, Real> ridders(Func &aFunc, Real const aH, const Real aX) {
+  std::pair<Real, Real> pair;
+  auto& [result, error] = pair;
+  constexpr int ntab = 5;
+  const Real con = 1.4, con2 = con * con;
+  const Real safe = 2.0;
+  Real errt, fac, hh;
+  std::array<Real, ntab * ntab> a;
+  if(aH <= 0.0) {
+    throw("h must be positive in ridders.");
+  }
+  else {} // nothing to do
+  hh = aH;
+  auto [low, high] = aFunc(aX, hh);
+  result = a[0] = (high - low) / (2.0 * hh);
+if(std::isnan(low) || std::isnan(high) || std::isinf(low) || std::isinf(high)) {
+  aFunc(aX, hh);
+}
+  error = std::numeric_limits<Real>::max();
+  for(int i = 1; i < ntab; i++) {
+    hh /= con;
+    auto [low, high] = aFunc(aX, hh);
+if(std::isnan(low) || std::isnan(high) || std::isinf(low) || std::isinf(high)) {
+  aFunc(aX, hh);
+}
+    if(low == high) {  // on purpose, check for too small step
+      break;
+    }
+    else {} // nothing to do
+    a[i]=(high - low) / (2.0 * hh);
+    fac = con2;
+    for(int j = 1; j <= i; j++) {
+      a[j * ntab + i] = (a[(j-1) * ntab + i] * fac - a[(j-1) * ntab + i-1]) / (fac - 1.0);
+      fac = con2 * fac;
+      errt = std::max(std::abs(a[j * ntab + i] - a[(j-1) * ntab + i]), std::abs(a[j * ntab + i] - a[(j-1) * ntab + i-1]));
+      if (errt <= error) {
+        error = errt;
+        result = a[j * ntab + i];
+      }
+    }
+    if(std::abs(a[i * ntab + i] - a[(i-1) * ntab + i-1]) >= safe * error) {
+      break;
+    }
+    else {} // nothing to do
+  }
+  return pair;
+}
+
+// Starts with relative h=0.05, which is a good guess for derivatives less than 1 in absolute value.
+template<class Func, class Real=double>
+std::pair<Real, Real> ridders(Func &aFunc, Real const aX = std::nan("")) {
+  static constexpr Real cHendFactor = 1e-8;
+  static constexpr Real cErrorFactor = 1e-5;
+  auto[low, high] = aFunc(aX, std::nan(""));
+  // For logarithmic scale, only low is populated, it is the actual value.
+  // For linear, also only low, and it is the range length.
+  Real h = low;
+  if(std::isnan(low)) {
+    throw std::invalid_argument("The ridders callback should either return a valid range length or the location to derive at.");
+  }
+  else {} // nothing to do
+  Real const cHfactor = 0.02 + (h > 1 ? 0 : std::exp(-0.2 - h * 2311111));
+  Real const hEnd = h * cHendFactor;
+  Real const errorEnd = h * cErrorFactor;
+  h *= cHfactor;
+  std::pair<Real, Real> result(std::nan(""), std::numeric_limits<Real>::max());
+  while(result.second > errorEnd && h > hEnd) {
+    result = ridders(aFunc, h, aX);
+    h /= 10.0;
+  }
+if(std::isnan(result.first) || std::isinf(result.first)) {
+  aFunc(aX, std::nan(""));
+}
+  return result;
+}
+
+#endif // MATHUTIL_H
