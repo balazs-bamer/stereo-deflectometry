@@ -12,7 +12,7 @@
 	url = https://github.com/balazs-bamer/cpp-logger.git
 [submodule "goptical"]
 	path = goptical
-	url = https://github.com/dibyendumajumdar/goptical.git
+	url = https://github.com/balazs-bamer/goptical.git
 [submodule "yaml-cpp"]
 	path = yaml-cpp
 	url = https://github.com/jbeder/yaml-cpp.git

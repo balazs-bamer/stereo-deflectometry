@@ -128,6 +128,75 @@ foreach(library IN LISTS ITOM_LIBRARIES)
 endforeach()
 
 
+# The other submodules, next to itomProject in the repository root.
+set(SUBMODULE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
+foreach(submodule IN ITEMS yaml-cpp goptical cpp-logger gismo)
+    if(NOT EXISTS "${SUBMODULE_ROOT}/${submodule}/CMakeLists.txt")
+        message(FATAL_ERROR "${submodule} sources not found in ${SUBMODULE_ROOT}/${submodule}. "
+                            "Run: git submodule update --init --recursive ${submodule}")
+    endif()
+endforeach()
+if(NOT EXISTS "${SUBMODULE_ROOT}/cpp-logger/cpp-memory-manager/PoolAllocator.h") # included by Log.h
+    message(FATAL_ERROR "cpp-logger's own submodule cpp-memory-manager is missing. "
+                        "Run: git submodule update --init --recursive cpp-logger")
+endif()
+
+# yaml-cpp: static library. Its tests and install rules are off anyway when it is not the top-level
+# project. It requires CMake 3.15, so option() takes these plain variables.
+set(YAML_CPP_BUILD_TOOLS OFF)
+set(YAML_CPP_BUILD_CONTRIB OFF)
+set(YAML_BUILD_SHARED_LIBS OFF)
+add_subdirectory("${SUBMODULE_ROOT}/yaml-cpp" yaml-cpp EXCLUDE_FROM_ALL) # target yaml-cpp::yaml-cpp
+
+# cpp-logger: header-only. Its demos, tests and benchmarks are off when it is not the top-level
+# project. Its std app interface needs threads, its QueueStdBoost would also need the Boost headers.
+add_subdirectory("${SUBMODULE_ROOT}/cpp-logger" cpp-logger EXCLUDE_FROM_ALL) # target cpp-logger::cpp-logger
+find_package(Threads REQUIRED)
+
+# goptical (GPLv3): it defines a shared and a static library and adds its tools, examples and
+# tests unconditionally. EXCLUDE_FROM_ALL builds only what we link, the static library. Its include
+# directory is set with include_directories() for its own tree only, so it is added here.
+set(CMAKE_MESSAGE_LOG_LEVEL NOTICE) # goptical prints its whole source list as one status message
+add_subdirectory("${SUBMODULE_ROOT}/goptical" goptical EXCLUDE_FROM_ALL)
+unset(CMAKE_MESSAGE_LOG_LEVEL)
+target_include_directories(goptical_static SYSTEM INTERFACE "${SUBMODULE_ROOT}/goptical/include")
+
+# G+Smo is a separate CMake project in <build>/gismo, like itom: it forces cache variables such as
+# CMAKE_CONFIGURATION_TYPES and CMAKE_BUILD_TYPE and assumes it is the top-level project. Only the
+# shared library is built, without examples.
+# G+Smo brings its own Eigen 3.4 in namespace gsEigen, using the same include guards as Eigen 5
+# (EIGEN_MATRIX_H, ...). gismo.h also defines the macro Eigen as gsEigen and never undefines it.
+# So a source file that includes G+Smo headers must not include Eigen 5, nor our headers using it.
+set(GISMO_SOURCE_DIR "${SUBMODULE_ROOT}/gismo")
+set(GISMO_BUILD_DIR "${CMAKE_BINARY_DIR}/gismo")
+set(GISMO_LIBRARY_FILE "${GISMO_BUILD_DIR}/lib/${CMAKE_SHARED_LIBRARY_PREFIX}gismo${CMAKE_SHARED_LIBRARY_SUFFIX}")
+ExternalProject_Add(gismoProject
+    SOURCE_DIR       "${GISMO_SOURCE_DIR}"
+    BINARY_DIR       "${GISMO_BUILD_DIR}"
+    CMAKE_ARGS
+        "-DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}"
+        "-DCMAKE_C_COMPILER:FILEPATH=${CMAKE_C_COMPILER}"
+        "-DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}"
+        -DGISMO_BUILD_LIB:BOOL=ON
+        -DGISMO_BUILD_EXAMPLES:BOOL=OFF
+        -DGISMO_BUILD_UNITTESTS:BOOL=OFF
+    BUILD_COMMAND    "${CMAKE_COMMAND}" --build <BINARY_DIR> --target gismo # not gismo_static
+    CONFIGURE_HANDLED_BY_BUILD ON
+    BUILD_ALWAYS     ON
+    INSTALL_COMMAND  ""
+    BUILD_BYPRODUCTS "${GISMO_LIBRARY_FILE}"
+)
+# The build directory holds the generated gsCore/gsConfig.h. An imported target's include
+# directories must exist when CMake generates, before G+Smo is configured.
+file(MAKE_DIRECTORY "${GISMO_BUILD_DIR}")
+add_library(gismo::gismo SHARED IMPORTED)
+set_target_properties(gismo::gismo PROPERTIES
+    IMPORTED_LOCATION "${GISMO_LIBRARY_FILE}"
+    INTERFACE_INCLUDE_DIRECTORIES
+        "${GISMO_SOURCE_DIR}/src;${GISMO_SOURCE_DIR}/external;${GISMO_SOURCE_DIR}/optional;${GISMO_BUILD_DIR}")
+add_dependencies(gismo::gismo gismoProject)
+
+
 add_executable(deflectometry
     main.cpp
     Camera.h
@@ -160,5 +229,10 @@ target_link_libraries(deflectometry PRIVATE
     Qt6::Widgets
     Qt6::UiPlugin
     ${OpenCV_LIBS}
-    Eigen3::Eigen
+    Eigen3::Eigen # before gismo::gismo: G+Smo's build directory has an Eigen symlink to its gsEigen
+    gismo::gismo
+    goptical_static
+    yaml-cpp::yaml-cpp
+    cpp-logger::cpp-logger
+    Threads::Threads
 )
