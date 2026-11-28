@@ -10,6 +10,16 @@
 
 namespace deflectometry {
 
+// OpenCVGrabber and V2L2:
+// With Z along the optical axis pointing out of the sensor toward the scene:
+// +X points to the right in the image, the direction of increasing column index
+// (mat.at<T>(row, col), the second index).
+// +Y points down in the image, the direction of increasing row index (the first index).
+// This is a right-handed frame (X × Y = Z) and it is the standard OpenCV pinhole convention.
+// On the physical sensor the axes are rotated 180°. The result above uses the virtual image
+// plane in front of the pinhole.
+// V4L2 built-in quirk table, LIBV4LCONTROL_FLAGS, Emulated "Horizontal Flip"/"Vertical Flip" controls
+// or the driver's own flip controls can change the above behaviour.
 class Camera {
 protected:
     uint32_t mWidth;
