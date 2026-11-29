@@ -118,8 +118,8 @@ private:
   std::vector<uint32_t>            mDegrees;               // For all the outer vectors, the variables follow each other as in the API parameter list.
   std::vector<double>              mXmins;                 // The first variable will be expanded directly using Horner's rule.
   std::vector<double>              mSpanOriginals;
-  double                           mSpanFactor;
-  double                           mSpanStart;
+  std::vector<double>              mSpanFactors;           // The optimal span depends on the variable's degree.
+  std::vector<double>              mSpanStarts;
   Eigen::VectorXd                  mCoefficients;
   double                           mRrmsError;    // https://stats.stackexchange.com/questions/413209/is-there-something-like-a-root-mean-square-relative-error-rmsre-or-what-is-t
 
@@ -166,7 +166,7 @@ public:
   void exportTo(YAML::Emitter& aEmitter) const;
 
 private:
-  double normalize(double const aX, uint32_t const aIndex) const { return mSpanStart + mSpanFactor * (aX - mXmins[aIndex]) / mSpanOriginals[aIndex]; }
+  double normalize(double const aX, uint32_t const aIndex) const { return mSpanStarts[aIndex] + mSpanFactors[aIndex] * (aX - mXmins[aIndex]) / mSpanOriginals[aIndex]; }
 
   double eval(double const aX, uint32_t const aOffset) const;
 

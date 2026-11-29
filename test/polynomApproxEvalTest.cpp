@@ -106,6 +106,23 @@ TEST(PolynomApproxEval, MiddleVariableDegreeZero) {
   EXPECT_LT(approx.getRrmsError(), cTolerance);
 }
 
+// The fit's rrmsError against its definition, sqrt(sum (y - eval)^2 / sum y^2 / n), summed here in double.
+TEST(PolynomApproxEval, RrmsErrorMatchesItsDefinition) {
+  Function const f = [](std::vector<double> const& p) { return std::exp(p[0]) * (1.0 + 0.5 * std::sin(p[1])); };
+  auto const s = makeSamples(2u, f);
+  PolynomApprox const approx(s.mY, {PolynomApprox::Var(s.mX[0], 3u), PolynomApprox::Var(s.mX[1], 2u)});
+  double diffs = 0.0;
+  double desireds = 0.0;
+  for(size_t i = 0u; i < s.mY.size(); ++i) {
+    double const diff = s.mY[i] - approx.eval({s.mX[0][i], s.mX[1][i]});
+    diffs += diff * diff;
+    desireds += s.mY[i] * s.mY[i];
+  }
+  double const expected = std::sqrt(diffs / desireds / s.mY.size());
+  ASSERT_GT(expected, 1e-6);  // not an exact fit, so rounding in the sums would show
+  EXPECT_NEAR(approx.getRrmsError(), expected, expected * 1e-12);
+}
+
 TEST(PolynomApproxEval, TwoVariables) {
   Function const f = [](std::vector<double> const& p) {
     double const x = p[0], y = p[1];
