@@ -80,6 +80,32 @@ TEST(PolynomApproxEval, OneVariable) {
   EXPECT_LT(approx.getRrmsError(), cTolerance);
 }
 
+TEST(PolynomApproxEval, OneVariableDegreeZero) {
+  Function const f = [](std::vector<double> const&) { return 2.5; };
+  auto const s = makeSamples(1u, f);
+  PolynomApprox const approx(s.mY, {PolynomApprox::Var(s.mX[0], 0u)});
+  EXPECT_LT(maxRelativeError(approx, s, f), cTolerance);
+  EXPECT_NEAR(approx.eval(0.5), 2.5, 2.5 * cTolerance);  // the one-variable shortcut
+  EXPECT_LT(approx.getRrmsError(), cTolerance);
+}
+
+TEST(PolynomApproxEval, FirstVariableDegreeZero) {
+  Function const f = [](std::vector<double> const& p) { return 1.0 + p[1] - 0.5 * p[1] * p[1]; };
+  auto const s = makeSamples(2u, f);
+  PolynomApprox const approx(s.mY, {PolynomApprox::Var(s.mX[0], 0u), PolynomApprox::Var(s.mX[1], 2u)});
+  EXPECT_LT(maxRelativeError(approx, s, f), cTolerance);
+  EXPECT_LT(approx.getRrmsError(), cTolerance);
+}
+
+TEST(PolynomApproxEval, MiddleVariableDegreeZero) {
+  Function const f = [](std::vector<double> const& p) { return 1.0 + p[0] * p[0] + 3.0 * p[2] + p[0] * p[2]; };
+  auto const s = makeSamples(3u, f);
+  PolynomApprox const approx(s.mY, {PolynomApprox::Var(s.mX[0], 2u), PolynomApprox::Var(s.mX[1], 0u),
+                                    PolynomApprox::Var(s.mX[2], 1u)});
+  EXPECT_LT(maxRelativeError(approx, s, f), cTolerance);
+  EXPECT_LT(approx.getRrmsError(), cTolerance);
+}
+
 TEST(PolynomApproxEval, TwoVariables) {
   Function const f = [](std::vector<double> const& p) {
     double const x = p[0], y = p[1];

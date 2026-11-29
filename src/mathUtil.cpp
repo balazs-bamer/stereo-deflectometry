@@ -214,10 +214,9 @@ void PolynomApprox::exportTo(YAML::Emitter& aEmitter) const {
 
 double PolynomApprox::eval(double const aX, uint32_t const aOffset) const {
   auto view = mCoefficients.data() + aOffset;
-  double result = view[mDegrees[0]] * aX;
-  for(uint32_t i = mDegrees[0] - 1u; i > 0u; --i) {
-    result = (result + view[i]) * aX;
+  double result = view[mDegrees[0]];
+  for(uint32_t i = mDegrees[0]; i > 0u; --i) {  // no iteration for degree 0
+    result = result * aX + view[i - 1u];
   }
-  result += view[0u];
   return result;
 }
