@@ -101,6 +101,33 @@ public:
   }
 };
 
+// Recommended maximum degrees, from the span 1.0 sweep in test/polynomApproxAccuracyTest.cpp:
+//
+// Variables | Max degree per variable    | Coefficients | Worst-case error           | Smooth test function     | Time per fit
+//           |                            |              | (exact polynomial)         |                          |
+// ----------+----------------------------+--------------+----------------------------+--------------------------+---------------
+// 1         | 20, at most 25             | 21           | 7e-10 (3e-8 at 25)         | 1e-13                    | negligible
+// 2         | 12, up to 15 for smooth    | 169 (256)    | 5e-9 (4e-7 at 15)          | 1e-8 (1e-10 at 15)       | 0.03 s (0.1 s)
+//           | data                       |              |                            |                          |
+// 3         | 6-8                        | 343-729      | 3e-12 to 1e-9              | 7e-5 to 4e-6             | 0.3-2 s
+// 4         | 3-4                        | 256-625      | below 1e-12                | 7e-3 to 2e-3             | 0.2-2.5 s
+//
+// The limits come from three rules of thumb:
+// - About 20 per variable: a smooth function converges until roughly degree 20-22, then stays at
+//   1e-15 to 1e-13, so going higher buys nothing.
+// - A degree sum of about 25: the worst case is data that really needs every coefficient, such as data
+//   with strong high-order content. There the error grows with the sum of all degrees: about 3e-8 at 25
+//   and 5e-6 at 30, and the fit is useless from about 36 on. This is why two variables should stay at
+//   12-15 each, not 20.
+// - About 700 coefficients: with 3-4 variables, cost decides before accuracy does. The coefficient count
+//   grows as (degree + 1)^variables, and the grid as (2 (degree + 1))^variables. Four variables at
+//   degree 5 already take about 20 s per fit.
+// If only one of 3-4 variables needs a high degree, give it that degree and keep the others low. Degrees
+// (20, 2, 2, 2), for example, gave 8e-14 on the smooth function, 1e-7 in the worst case, and about 2 s
+// per fit.
+// These numbers are for grid samples with 2 (degree + 1) points per variable and no measurement noise.
+// The smooth column comes from one test function, so how much degree the data needs depends on how
+// smooth it is.
 class PolynomApprox final {
 public:
   struct Var {

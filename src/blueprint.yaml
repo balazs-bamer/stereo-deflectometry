@@ -15,8 +15,11 @@ Camera
     - {roc: -0.021187519, thickness: 14.642815, radius: 85.243965130}
   # for calibrated real or simulated cameras
   calibration:
-  # TODO 2 vignetting 2-variable polinomials along a ray and a focal setting range
-  # TODO P conjugate point depth 2-variable polinomial along a ray and a focal setting range
+    # TODO 2 vignetting 2-variable polynomials along a ray and a focal setting range
+    # TODO P conjugate point depth 2-variable polynomial along a ray and a focal setting range
+    spread:
+      middle:   {f2.8: 0.000000, f4: 0.000000, f5.6: 0.000000, f8: 0.000000}
+      longEdge: {f2.8: 0.000000, f4: 0.000000, f5.6: 0.000000, f8: 0.000000}
   # only needed for initial simulations
   position:
     location: [0, 0, 0] # in display coordinates
@@ -26,6 +29,6 @@ Display
   resolution: [1920, 1080] # width, height
   pixelSize: 0.5 # in mm
   calibration:
-    # TODO 2-variable polinomial for surface deviation from ideal plane
-    # TODO 1-variable polinomial for needed gamma correction
-    # TODO 1-variable polinomial for brightness dependence in the function of an angle of incidence
+    # TODO 2-variable polynomial for surface deviation from ideal plane
+    # TODO 1-variable polynomial for needed gamma correction
+    # TODO 1-variable polynomial for brightness dependence in the function of an angle of incidence

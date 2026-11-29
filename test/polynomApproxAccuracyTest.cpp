@@ -16,12 +16,12 @@
 //
 // Sweep results with span 1.0 (GCC 15, -O3, x86-64), relative errors:
 // - exact: grows with the sum of the degrees S, nearly independent of the number of variables:
-//   S = 10: 2e-13, S = 20: 1e-9, S = 25: 8e-8, S = 30: 5e-6, S = 34: 5e-4, above S = 35 lost (O(1)).
+//   S = 10: 3e-13, S = 20: 1e-9, S = 25: 3e-8, S = 30: 5e-6, S = 34: 1e-3, from S = 36 on lost (O(1)).
 //   That is the limit of the monomial basis, the samples were enough.
 // - smooth: about 0.2 * 4.2^-d for degree d per smooth variable: d = 10: 1e-7, d = 15: 1e-10, d = 20: 1e-13.
-//   Higher degrees bring nothing: one variable stays below 2e-12 up to degree 40, two variables at
-//   equal degrees rise to 2e-11 at 30 and 6e-10 at 40.
-// - fit time, both fits of a case: 2 x 20 degrees 0.9 s, 2 x 40: 43 s, 3 x 10: 25 s, 4 x 5: 41 s.
+//   From about degree 22 on it stays between 1e-15 and 1e-13 up to degree 40, for any number of variables.
+//   With span 1.2 it rose again instead, to 2e-12 for one variable and 6e-10 for two at degree 40.
+// - fit time, both fits of a case: 2 x 20 degrees 0.7 s, 2 x 40: 46 s, 3 x 10: 25 s, 4 x 5: 43 s.
 
 #include "mathUtil.h"
 
@@ -196,7 +196,7 @@ Case oneHigh(size_t const aVarCount, uint32_t const aDegree, int const aHighVari
   return result;
 }
 
-// Bounds about 10 to 100 times above the sweep results in the header, so they hold on other compilers
+// Bounds about 7 to 100 times above the sweep results in the header, so they hold on other compilers
 // and machines, but catch a lost order of magnitude or a broken fit.
 // aDegreeSum is the sum of the degrees of the case. No bound above 34, where the exact polynomial is lost.
 double exactBound(uint32_t const aDegreeSum) {
@@ -205,7 +205,7 @@ double exactBound(uint32_t const aDegreeSum) {
 
 // aDegree is the lowest degree of the smooth variables, aSmoothVariables their count.
 double smoothBound(uint32_t const aDegree, size_t const aSmoothVariables) {
-  return std::max(2.0 * aSmoothVariables * std::pow(4.2, -static_cast<double>(aDegree)), 1e-10);
+  return std::max(2.0 * aSmoothVariables * std::pow(4.2, -static_cast<double>(aDegree)), 1e-12);
 }
 
 void check(Case const& aCase) {
