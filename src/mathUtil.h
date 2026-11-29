@@ -112,14 +112,14 @@ public:
   };
 
 private:
+  static constexpr double          csSpanXfactor = 2.0;
+  static constexpr double          csSpanXstart = -1.0;
   uint32_t                         mTotalCoeffCount;
   uint32_t                         mVariableCount;
   std::vector<uint32_t>            mCumulativeCoeffCounts;
   std::vector<uint32_t>            mDegrees;               // For all the outer vectors, the variables follow each other as in the API parameter list.
   std::vector<double>              mXmins;                 // The first variable will be expanded directly using Horner's rule.
   std::vector<double>              mSpanOriginals;
-  std::vector<double>              mSpanFactors;           // The optimal span depends on the variable's degree.
-  std::vector<double>              mSpanStarts;
   Eigen::VectorXd                  mCoefficients;
   double                           mRrmsError;    // https://stats.stackexchange.com/questions/413209/is-there-something-like-a-root-mean-square-relative-error-rmsre-or-what-is-t
 
@@ -166,14 +166,9 @@ public:
   void exportTo(YAML::Emitter& aEmitter) const;
 
 private:
-  double normalize(double const aX, uint32_t const aIndex) const { return mSpanStarts[aIndex] + mSpanFactors[aIndex] * (aX - mXmins[aIndex]) / mSpanOriginals[aIndex]; }
+  double normalize(double const aX, uint32_t const aIndex) const { return csSpanXstart + csSpanXfactor * (aX - mXmins[aIndex]) / mSpanOriginals[aIndex]; }
 
   double eval(double const aX, uint32_t const aOffset) const;
-
-  // based on Table 1 of Condition number of Vandermonde matrix in least-squares polynomial fitting problems
-  static constexpr double getXspan(double const aDegree) { // Optimal for big sample counts
-    return 1.90313131 + aDegree * (-0.23114312 + aDegree * (0.02573205 - aDegree * 0.00098032));
-  }
 };
 
 // From Numerical recipes 3rd edition, 5.7

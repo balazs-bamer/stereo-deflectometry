@@ -42,9 +42,6 @@ PolynomApprox::PolynomApprox(uint32_t const aSampleCount, double const * const a
     auto minmax = std::minmax_element(var.mSamples, var.mSamples + aSampleCount);
     mXmins.push_back(*minmax.first);
     mSpanOriginals.push_back(*minmax.second - *minmax.first);
-    auto span = getXspan(var.mDegree);
-    mSpanFactors.push_back(span * 2.0);
-    mSpanStarts.push_back(-span);
 
     Eigen::MatrixXd increment(aSampleCount, var.mDegree + 1u);
     for(uint32_t i = 0u; i < aSampleCount; ++i) {
@@ -108,8 +105,6 @@ PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u) {
     mDegrees       = degrees.as<std::vector<uint32_t>>();
     mXmins         = xMins.as<std::vector<double>>();
     mSpanOriginals = spans.as<std::vector<double>>();
-    mSpanFactors   = spanFactors.as<std::vector<double>>();
-    mSpanStarts    = spanStarts.as<std::vector<double>>();
     auto const coeffs = coefficients.as<std::vector<double>>();
     auto const rrmsError = aNode["rrmsError"];
     mRrmsError     = rrmsError ? rrmsError.as<double>() : std::nan("");  // informative only
@@ -123,12 +118,6 @@ PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u) {
     }
     else if(mSpanOriginals.size() != mVariableCount) {
       throw YAML::RepresentationException(spans.Mark(), "PolynomApprox: spanOriginals needs one entry per degree");
-    }
-    else if(mSpanFactors.size() != mVariableCount) {
-      throw YAML::RepresentationException(spanFactors.Mark(), "PolynomApprox: spanFactors needs one entry per degree");
-    }
-    else if(mSpanStarts.size() != mVariableCount) {
-      throw YAML::RepresentationException(spanStarts.Mark(), "PolynomApprox: spanStarts needs one entry per degree");
     }
     else {} // nothing to do
     uint64_t expected = 1u;
@@ -208,8 +197,6 @@ void PolynomApprox::exportTo(YAML::Emitter& aEmitter) const {
              << YAML::Key << "degrees"       << YAML::Value << YAML::Flow << mDegrees
              << YAML::Key << "xMins"         << YAML::Value << YAML::Flow << exact << mXmins
              << YAML::Key << "spanOriginals" << YAML::Value << YAML::Flow << exact << mSpanOriginals
-             << YAML::Key << "spanFactors"   << YAML::Value << YAML::Flow << exact << mSpanFactors
-             << YAML::Key << "spanStarts"    << YAML::Value << YAML::Flow << exact << mSpanStarts
              << YAML::Key << "coefficients"  << YAML::Value << YAML::Flow << exact << YAML::BeginSeq;
     for(Eigen::Index i = 0; i < mCoefficients.size(); ++i) {
       aEmitter << mCoefficients[i];
