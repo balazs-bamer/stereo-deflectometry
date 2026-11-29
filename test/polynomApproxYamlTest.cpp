@@ -141,15 +141,13 @@ TEST(PolynomApproxYamlEmpty, DefaultConstructedIsNull) {
   EXPECT_EQ(exported(PolynomApprox(YAML::Load("~"))), "~");
 }
 
-// Hand-written input, each variable is normalized as t = spanStarts[v] + spanFactors[v] * (x - xMins[v]) / spanOriginals[v].
+// Hand-written input, each variable is mapped to [-1, 1] as t = -1 + 2 (x - xMins[v]) / spanOriginals[v].
 TEST(PolynomApproxYamlHandWritten, OneVariableWithoutRrmsError) {
   PolynomApprox const approx(YAML::Load(R"(
 degrees:
   - 1
 xMins: [0]
 spanOriginals: [2]
-spanFactors: [2]
-spanStarts: [-1]
 coefficients: [3, 5]  # 3 + 5 t, t = x - 1
 )"));
   EXPECT_DOUBLE_EQ(approx.eval(3.0), 13.0);
@@ -161,51 +159,41 @@ TEST(PolynomApproxYamlHandWritten, TwoVariablesFirstExponentRunsFastest) {
   PolynomApprox const approx(YAML::Load(R"(
 degrees: [1, 1]
 xMins: [0, 0]
-spanOriginals: [2, 2]
-spanFactors: [2, 4]
-spanStarts: [-1, 0]
-coefficients: [1, 2, 3, 4]  # 1 + 2 t0 + 3 t1 + 4 t0 t1, t0 = x - 1, t1 = 2 y
+spanOriginals: [2, 1]
+coefficients: [1, 2, 3, 4]  # 1 + 2 t0 + 3 t1 + 4 t0 t1, t0 = x - 1, t1 = 2 y - 1
 )"));
-  EXPECT_DOUBLE_EQ(approx.eval({3.0, 0.5}), 16.0);  // t0 = 2, t1 = 1
-  EXPECT_DOUBLE_EQ(approx.eval({1.0, 1.0}), 7.0);   // t0 = 0, t1 = 2
+  EXPECT_DOUBLE_EQ(approx.eval({3.0, 1.0}), 16.0);  // t0 = 2, t1 = 1
+  EXPECT_DOUBLE_EQ(approx.eval({1.0, 1.5}), 7.0);   // t0 = 0, t1 = 2
 }
 
 TEST(PolynomApproxYamlErrors, ReportedWithPosition) {
-  auto message = readError("approx:\n  degrees: [1]\n  xMins: [0]\n  spanOriginals: [1]\n  spanFactors: [2]\n  spanStarts: [-1]\n");
+  auto message = readError("approx:\n  degrees: [1]\n  xMins: [0]\n  spanOriginals: [1]\n");
   EXPECT_TRUE(contains(message, "missing key coefficients") && contains(message, "line 2,")) << message;
 
   message = readError("approx: [1, 2]\n");
   EXPECT_TRUE(contains(message, "a map is expected") && contains(message, "line 1,")) << message;
 
-  message = readError("approx:\n  degrees: [1, 2]\n  xMins: [0, 0]\n  spanOriginals: [1, 1]\n  spanFactors: [2, 2]\n  spanStarts: [-1, -1]\n"
+  message = readError("approx:\n  degrees: [1, 2]\n  xMins: [0, 0]\n  spanOriginals: [1, 1]\n"
                       "  coefficients: [1, 2, 3, 4, 5]\n");
-  EXPECT_TRUE(contains(message, "number of coefficients") && contains(message, "line 7,")) << message;
+  EXPECT_TRUE(contains(message, "number of coefficients") && contains(message, "line 5,")) << message;
 
-  message = readError("approx:\n  degrees: [1, 2]\n  xMins: [0]\n  spanOriginals: [1, 1]\n  spanFactors: [2, 2]\n  spanStarts: [-1, -1]\n"
+  message = readError("approx:\n  degrees: [1, 2]\n  xMins: [0]\n  spanOriginals: [1, 1]\n"
                       "  coefficients: [1, 2, 3, 4, 5, 6]\n");
   EXPECT_TRUE(contains(message, "xMins needs one entry per degree") && contains(message, "line 3,")) << message;
 
-  message = readError("approx:\n  degrees: [1, 2]\n  xMins: [0, 0]\n  spanOriginals: [1]\n  spanFactors: [2, 2]\n  spanStarts: [-1, -1]\n"
+  message = readError("approx:\n  degrees: [1, 2]\n  xMins: [0, 0]\n  spanOriginals: [1]\n"
                       "  coefficients: [1, 2, 3, 4, 5, 6]\n");
   EXPECT_TRUE(contains(message, "spanOriginals needs one entry per degree") && contains(message, "line 4,")) << message;
 
-  message = readError("approx:\n  degrees: [1, 2]\n  xMins: [0, 0]\n  spanOriginals: [1, 1]\n  spanFactors: [2]\n  spanStarts: [-1, -1]\n"
-                      "  coefficients: [1, 2, 3, 4, 5, 6]\n");
-  EXPECT_TRUE(contains(message, "spanFactors needs one entry per degree") && contains(message, "line 5,")) << message;
-
-  message = readError("approx:\n  degrees: [1, 2]\n  xMins: [0, 0]\n  spanOriginals: [1, 1]\n  spanFactors: [2, 2]\n  spanStarts: [-1]\n"
-                      "  coefficients: [1, 2, 3, 4, 5, 6]\n");
-  EXPECT_TRUE(contains(message, "spanStarts needs one entry per degree") && contains(message, "line 6,")) << message;
-
-  message = readError("approx:\n  degrees: []\n  xMins: []\n  spanOriginals: []\n  spanFactors: []\n  spanStarts: []\n"
+  message = readError("approx:\n  degrees: []\n  xMins: []\n  spanOriginals: []\n"
                       "  coefficients: [1]\n");
   EXPECT_TRUE(contains(message, "at least one variable")) << message;
 
-  message = readError("approx:\n  degrees: [1]\n  xMins: [zero]\n  spanOriginals: [1]\n  spanFactors: [2]\n  spanStarts: [-1]\n"
+  message = readError("approx:\n  degrees: [1]\n  xMins: [zero]\n  spanOriginals: [1]\n"
                       "  coefficients: [1, 2]\n");
   EXPECT_TRUE(contains(message, "bad conversion") && contains(message, "line 3,")) << message;
 
-  message = readError("approx:\n  degrees: [-1]\n  xMins: [0]\n  spanOriginals: [1]\n  spanFactors: [2]\n  spanStarts: [-1]\n"
+  message = readError("approx:\n  degrees: [-1]\n  xMins: [0]\n  spanOriginals: [1]\n"
                       "  coefficients: [1]\n");
   EXPECT_TRUE(contains(message, "bad conversion")) << message;
 

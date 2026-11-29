@@ -99,8 +99,6 @@ PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u) {
     auto const degrees      = requireKey(aNode, "degrees");
     auto const xMins        = requireKey(aNode, "xMins");
     auto const spans        = requireKey(aNode, "spanOriginals");
-    auto const spanFactors  = requireKey(aNode, "spanFactors");
-    auto const spanStarts   = requireKey(aNode, "spanStarts");
     auto const coefficients = requireKey(aNode, "coefficients");
     mDegrees       = degrees.as<std::vector<uint32_t>>();
     mXmins         = xMins.as<std::vector<double>>();

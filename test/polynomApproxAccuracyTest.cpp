@@ -14,7 +14,7 @@
 // table and takes about 5 minutes:
 //   polynomApproxAccuracyTest --gtest_also_run_disabled_tests --gtest_filter='*Sweep*'
 //
-// Sweep results with span 1.2 (GCC 15, -O3, x86-64), relative errors:
+// Sweep results with span 1.0 (GCC 15, -O3, x86-64), relative errors:
 // - exact: grows with the sum of the degrees S, nearly independent of the number of variables:
 //   S = 10: 2e-13, S = 20: 1e-9, S = 25: 8e-8, S = 30: 5e-6, S = 34: 5e-4, above S = 35 lost (O(1)).
 //   That is the limit of the monomial basis, the samples were enough.
