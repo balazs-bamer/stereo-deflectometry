@@ -8,6 +8,10 @@
 #include <vector>
 #include <array>
 
+namespace YAML {
+class Emitter;
+class Node;
+}
 
 double signum(double const aValue);
 
@@ -128,6 +132,12 @@ public:
 
   PolynomApprox(std::vector<double> const& aSamplesY, std::initializer_list<Var> aVarsX) : PolynomApprox(aSamplesY.size(), aSamplesY.data(), aVarsX) {}
 
+  // Reads what exportTo() wrote, from the node at the current point of the tree, e.g. root["camera"]["vignetting"].
+  // A null node gives an empty object, like the default constructor. rrmsError is optional (NaN when absent),
+  // the other keys are required. Throws YAML::RepresentationException, with line and column for parsed input,
+  // for a missing node or key, or sizes that don't fit together. yaml-cpp's own exceptions report wrong value types.
+  explicit PolynomApprox(YAML::Node const& aNode);
+
   PolynomApprox(PolynomApprox const&) = default;
   PolynomApprox(PolynomApprox &&) = default;
   PolynomApprox& operator=(PolynomApprox const&) = default;
@@ -146,6 +156,14 @@ public:
   double eval(std::vector<double> const& aVariables) const;
 
   double eval(double const aX) const { return eval(normalize(aX, 0u), 0u); }
+
+  // Writes everything eval() needs as one YAML map at the emitter's current position: the document
+  // root, a sequence element or the value after a Key. A default constructed object is written as null.
+  // Doubles get max_digits10 significant digits, so they read back exactly, whatever precision the
+  // emitter is set to. That setting applies again afterwards. The coefficients are listed with the first
+  // variable's exponent running fastest, then the second variable's and so on. The coefficient counts
+  // are left out, they follow from the degrees. Check aEmitter.good() when the document is complete.
+  void exportTo(YAML::Emitter& aEmitter) const;
 
 private:
   double normalize(double const aX, uint32_t const aIndex) const { return mSpanStart + mSpanFactor * (aX - mXmins[aIndex]) / mSpanOriginals[aIndex]; }

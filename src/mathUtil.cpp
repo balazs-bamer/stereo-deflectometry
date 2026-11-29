@@ -1,6 +1,23 @@
 #include "mathUtil.h"
+#include <yaml-cpp/yaml.h>
+#include <algorithm>
 #include <numeric>
 #include <stdexcept>
+#include <string>
+
+
+namespace {
+
+YAML::Node requireKey(YAML::Node const& aMap, char const * const aKey) {
+  YAML::Node result = aMap[aKey];
+  if(!result) {
+    throw YAML::RepresentationException(aMap.Mark(), std::string("PolynomApprox: missing key ") + aKey);
+  }
+  else {} // nothing to do
+  return result;
+}
+
+}
 
 
 double signum(double const aValue) {
@@ -48,7 +65,7 @@ PolynomApprox::PolynomApprox(uint32_t const aSampleCount, double const * const a
     }
   }
   Eigen::VectorXd y = Eigen::VectorXd::Map(aSamplesY, aSampleCount);
-  mCoefficients = vandermonde.bdcSvd(Eigen::ComputeThinU | Eigen::ComputeThinV).solve(y);  // most accurate method according to https://eigen.tuxfamily.org/dox/group__LeastSquares.html
+  mCoefficients = vandermonde.bdcSvd<Eigen::ComputeThinU | Eigen::ComputeThinV>().solve(y);  // most accurate method according to https://eigen.tuxfamily.org/dox/group__LeastSquares.html
 
   for(uint32_t i = 0u; i < mVariableCount; ++i) {
     mActualExponents.push_back(0u);
@@ -69,6 +86,61 @@ PolynomApprox::PolynomApprox(uint32_t const aSampleCount, double const * const a
     desireds += desired * desired;
   }
   mRrmsError = (desireds > 0.0f ? ::sqrt(diffs / desireds / aSampleCount) : 0.0f);
+}
+
+PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u) {
+  if(!aNode.IsDefined()) {  // has no position in the input
+    throw YAML::RepresentationException(aNode.Mark(), "PolynomApprox: the node doesn't exist, check the key leading to it");
+  }
+  else if(aNode.IsNull()) {
+    // exportTo() wrote a default constructed object, nothing to read
+  }
+  else if(!aNode.IsMap()) {
+    throw YAML::RepresentationException(aNode.Mark(), "PolynomApprox: a map is expected");
+  }
+  else {
+    auto const degrees      = requireKey(aNode, "degrees");
+    auto const xMins        = requireKey(aNode, "xMins");
+    auto const spans        = requireKey(aNode, "spanOriginals");
+    auto const coefficients = requireKey(aNode, "coefficients");
+    mDegrees       = degrees.as<std::vector<uint32_t>>();
+    mXmins         = xMins.as<std::vector<double>>();
+    mSpanOriginals = spans.as<std::vector<double>>();
+    mSpanFactor    = requireKey(aNode, "spanFactor").as<double>();
+    mSpanStart     = requireKey(aNode, "spanStart").as<double>();
+    auto const coeffs = coefficients.as<std::vector<double>>();
+    auto const rrmsError = aNode["rrmsError"];
+    mRrmsError     = rrmsError ? rrmsError.as<double>() : std::nan("");  // informative only
+
+    mVariableCount = mDegrees.size();
+    if(mVariableCount == 0u) {
+      throw YAML::RepresentationException(degrees.Mark(), "PolynomApprox: at least one variable is needed");
+    }
+    else if(mXmins.size() != mVariableCount) {
+      throw YAML::RepresentationException(xMins.Mark(), "PolynomApprox: xMins needs one entry per degree");
+    }
+    else if(mSpanOriginals.size() != mVariableCount) {
+      throw YAML::RepresentationException(spans.Mark(), "PolynomApprox: spanOriginals needs one entry per degree");
+    }
+    else {} // nothing to do
+    uint64_t expected = 1u;
+    for(auto const degree : mDegrees) {  // saturates above the actual count, so it can't overflow
+      expected = std::min<uint64_t>(expected * (degree + 1ull), coeffs.size() + 1ull);
+    }
+    if(expected != coeffs.size()) {
+      throw YAML::RepresentationException(coefficients.Mark(),
+        "PolynomApprox: the number of coefficients must be the product of (degree + 1) over the variables");
+    }
+    else {} // nothing to do
+
+    for(auto const degree : mDegrees) {  // the derived fields, as in the fitting constructor
+      mCumulativeCoeffCounts.push_back((degree + 1u) * (mCumulativeCoeffCounts.empty() ? 1u : mCumulativeCoeffCounts.back()));
+      mActualExponents.push_back(0u);
+      mActualPowers.emplace_back(degree + 1u, 0.0);
+    }
+    mCoefficients = Eigen::VectorXd::Map(coeffs.data(), coeffs.size());
+    mTotalCoeffCount = coeffs.size();
+  }
 }
 
 double PolynomApprox::eval(std::vector<double> const& aVariables) const {
@@ -111,6 +183,30 @@ double PolynomApprox::eval(std::vector<double> const& aVariables) const {
     }
   }
   return result;
+}
+
+void PolynomApprox::exportTo(YAML::Emitter& aEmitter) const {
+  if(mTotalCoeffCount == 0u) {  // default constructed, the other fields are unset
+    aEmitter << YAML::Null;
+  }
+  else {
+    // A local precision lasts for one scalar or one group. Set once before BeginMap, it would be lost
+    // after the first nested sequence, because yaml-cpp restores the global settings whenever a group ends.
+    auto const exact = YAML::DoublePrecision(std::numeric_limits<double>::max_digits10);
+    aEmitter << YAML::BeginMap
+             << YAML::Key << "degrees"       << YAML::Value << YAML::Flow << mDegrees
+             << YAML::Key << "xMins"         << YAML::Value << YAML::Flow << exact << mXmins
+             << YAML::Key << "spanOriginals" << YAML::Value << YAML::Flow << exact << mSpanOriginals
+             << YAML::Key << "spanFactor"    << YAML::Value << exact << mSpanFactor
+             << YAML::Key << "spanStart"     << YAML::Value << exact << mSpanStart
+             << YAML::Key << "coefficients"  << YAML::Value << YAML::Flow << exact << YAML::BeginSeq;
+    for(Eigen::Index i = 0; i < mCoefficients.size(); ++i) {
+      aEmitter << mCoefficients[i];
+    }
+    aEmitter << YAML::EndSeq
+             << YAML::Key << "rrmsError" << YAML::Value << exact << mRrmsError
+             << YAML::EndMap;
+  }
 }
 
 double PolynomApprox::eval(double const aX, uint32_t const aOffset) const {

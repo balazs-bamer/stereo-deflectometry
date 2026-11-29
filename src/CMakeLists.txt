@@ -197,6 +197,17 @@ set_target_properties(gismo::gismo PROPERTIES
 add_dependencies(gismo::gismo gismoProject)
 
 
+# Code without itom and Qt, shared by the application and the unit tests.
+add_library(deflectometryCore STATIC
+    mathUtil.cpp
+    mathUtil.h
+)
+target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(deflectometryCore
+    PUBLIC  Eigen3::Eigen
+    PRIVATE yaml-cpp::yaml-cpp # the headers only forward-declare YAML::Emitter and YAML::Node
+)
+
 add_executable(deflectometry
     main.cpp
     Camera.h
@@ -220,6 +231,7 @@ target_compile_definitions(deflectometry PRIVATE
 )
 
 target_link_libraries(deflectometry PRIVATE
+    deflectometryCore
     itom::itomFigureOrganizer
     itom::addinmanager
     itom::itomCommonPlotLib
@@ -236,3 +248,18 @@ target_link_libraries(deflectometry PRIVATE
     cpp-logger::cpp-logger
     Threads::Threads
 )
+
+
+# Unit tests in ../test, run with ctest from the build directory. They need neither itom nor G+Smo, so
+# cmake --build <build> --target <test> builds them alone. Same scheme as V4L2: off without GoogleTest.
+option(DEFLECTOMETRY_BUILD_TESTS "Build the unit tests in ../test, needs GoogleTest" ON)
+if(DEFLECTOMETRY_BUILD_TESTS)
+    find_package(GTest)
+    if(GTest_FOUND)
+        message(STATUS "Unit tests: on")
+        enable_testing()
+        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../test" test)
+    else()
+        message(STATUS "Unit tests: off (GoogleTest not found, install libgtest-dev)")
+    endif()
+endif()
