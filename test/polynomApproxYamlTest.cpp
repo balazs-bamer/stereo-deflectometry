@@ -9,6 +9,7 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include <iostream>
 
 
 namespace {
@@ -113,6 +114,7 @@ TEST_F(PolynomApproxYaml, ReadsFromTheCurrentPointOfALargerTree) {
           << YAML::EndMap << YAML::EndMap;
   ASSERT_TRUE(emitter.good()) << emitter.GetLastError();
 
+  std::cout << "ReadsFromTheCurrentPointOfALargerTree:\n" << emitter.c_str() << std::endl;
   YAML::Node const root = YAML::Load(emitter.c_str());
   expectSameValues2(mTwo, PolynomApprox(root["camera"]["vignetting"]));
   expectSameValues1(mOne, PolynomApprox(root["camera"]["list"][0]));
@@ -130,6 +132,7 @@ TEST_F(PolynomApproxYaml, ExactWhateverTheEmitterPrecision) {
   emitter << YAML::Key << "after" << YAML::Value << 1.23456789 << YAML::EndMap;
   ASSERT_TRUE(emitter.good()) << emitter.GetLastError();
 
+  std::cout << "ExactWhateverTheEmitterPrecision:\n" << emitter.c_str() << std::endl;
   YAML::Node const root = YAML::Load(emitter.c_str());
   expectSameValues1(mOne, PolynomApprox(root["one"]));
   expectSameValues2(mTwo, PolynomApprox(root["two"]));
