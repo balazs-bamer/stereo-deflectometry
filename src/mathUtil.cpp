@@ -174,11 +174,14 @@ double PolynomApprox::eval(std::vector<double> const& aVariables) const {
       rest *= mActualPowers[v][mActualExponents[v]];
     }
     result += rest * eval(actualNormalized0, i);
-    ++mActualExponents[mVariableCount - 1u];
-    for(uint32_t v = mVariableCount - 1u; v > 0u; --v) {
-      if(mActualExponents[v] > mDegrees[v]) {
+    // Next block of coefficients: as in the fitting constructor, the second variable's exponent runs
+    // fastest, then the third one's and so on. The first variable is handled inside the block by Horner.
+    for(uint32_t v = 1u; v < mVariableCount; ++v) {
+      if(++mActualExponents[v] <= mDegrees[v]) {
+        break;
+      }
+      else {
         mActualExponents[v] = 0u;
-        ++mActualExponents[v - 1u];
       }
     }
   }
