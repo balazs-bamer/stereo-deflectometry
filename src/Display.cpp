@@ -4,9 +4,6 @@
 
 namespace deflectometry {
 
-    static constexpr char cYamlKeySurfaceDeviation[] = "surfaceDeviation";
-    static constexpr char cYamlKeyGammaCorrection[]  = "gammaCorrection";
-    static constexpr char cYamlKeyLuminanceFalloff[] = "luminanceFalloff";
 Display::Display(YAML::Node const& aNode) : Device(aNode) {
     if(aNode.contains(cYamlKeyCalibration)) {
         auto const calibration = aNode[cYamlKeyCalibration];
