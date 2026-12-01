@@ -199,23 +199,33 @@ add_dependencies(gismo::gismo gismoProject)
 
 # Code without itom and Qt, shared by the application and the unit tests.
 add_library(deflectometryCore STATIC
-    mathUtil.cpp
-    mathUtil.h
-)
-target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(deflectometryCore
-    PUBLIC  Eigen3::Eigen
-    PRIVATE yaml-cpp::yaml-cpp # the headers only forward-declare YAML::Emitter and YAML::Node
-)
-
-add_executable(deflectometry
-    main.cpp
+    Device.h
+    Device.cpp
     Camera.h
+    Camera.cpp
     Display.h
+    Display.cpp
     Mirror.h
     PhaseMeasure.h
     Ray.h
     ThbFit.h
+    mathUtil.cpp
+    mathUtil.h
+    yamlHelpers.cpp
+    yamlHelpers.h
+)
+target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+# Camera.h includes <opencv2/core/mat.hpp>. OpenCV's imported targets carry no include directories
+# (on Debian/Ubuntu the headers are in /usr/include/opencv4), so they are added explicitly.
+target_include_directories(deflectometryCore SYSTEM PUBLIC ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(deflectometryCore PUBLIC
+    Eigen3::Eigen
+    yaml-cpp::yaml-cpp # yamlHelpers.h, included by mathUtil.h, includes <yaml-cpp/yaml.h>
+    ${OpenCV_LIBS}
+)
+
+add_executable(deflectometry
+    main.cpp
 )
 add_dependencies(deflectometry itomProject)
 
@@ -223,7 +233,6 @@ target_include_directories(deflectometry PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${ITOM_SOURCE_DIR}/itom" # itom headers are used from the source tree, e.g. "common/addInInterface.h"
 )
-target_include_directories(deflectometry SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
 
 target_compile_definitions(deflectometry PRIVATE
     DEFLECTOMETRY_ITOM_PLUGIN_DIR="${ITOM_APP_DIR}/plugins"

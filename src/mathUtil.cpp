@@ -1,23 +1,9 @@
 #include "mathUtil.h"
-#include <yaml-cpp/yaml.h>
+#include "yamlHelpers.h"
 #include <algorithm>
 #include <numeric>
 #include <stdexcept>
 #include <string>
-
-
-namespace {
-
-YAML::Node requireKey(YAML::Node const& aMap, char const * const aKey) {
-  YAML::Node result = aMap[aKey];
-  if(!result) {
-    throw YAML::RepresentationException(aMap.Mark(), std::string("PolynomApprox: missing key ") + aKey);
-  }
-  else {} // nothing to do
-  return result;
-}
-
-}
 
 
 double signum(double const aValue) {

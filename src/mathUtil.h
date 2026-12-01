@@ -8,10 +8,8 @@
 #include <vector>
 #include <array>
 
-namespace YAML {
-class Emitter;
-class Node;
-}
+#include <yamlHelpers.h>
+
 
 double signum(double const aValue);
 

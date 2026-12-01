@@ -1,11 +1,13 @@
 #ifndef DEFLECTOMETRY_CAMERA_H
 #define DEFLECTOMETRY_CAMERA_H
 
-#include "Ray.h"
-
-#include <cstdint>
 #include <Eigen/Core>
 #include <opencv2/core/mat.hpp>
+
+#include "yamlHelpers.h"
+#include "mathUtil.h"
+#include "Device.h"
+#include "Ray.h"
 
 
 namespace deflectometry {
@@ -20,25 +22,33 @@ namespace deflectometry {
 // plane in front of the pinhole.
 // V4L2 built-in quirk table, LIBV4LCONTROL_FLAGS, Emulated "Horizontal Flip"/"Vertical Flip" controls
 // or the driver's own flip controls can change the above behaviour.
-class Camera {
+class Camera : public Device {
 protected:
-    uint32_t mWidth;
-    uint32_t mHeight;
-    double   mPixelSize;
+    static constexpr char cYamlKeyPixelSize[]           = "pixelSize";
+    static constexpr char cYamlKeyResolution[]          = "resolution";
+    static constexpr char cYamlKeyCalibration[]         = "calibration";
+    static constexpr char cYamlKeyVignetting[]          = "vignetting";
+    static constexpr char cYamlKeyOuter[]               = "outer";
+    static constexpr char cYamlKeyInner[]               = "inner";
+    static constexpr char cYamlKeyConjugatePointDepth[] = "conjugatePointDepth";
+    static constexpr char cYamlKeySpread[]              = "spread";
+    static constexpr char cYamlKeyMiddle[]              = "middle";
+    static constexpr char cYamlKeyLongEdge[]            = "longEdge";
+
+    PolynomApprox mVignettingOuter;
+    PolynomApprox mVignettingInner;
+    PolynomApprox mConjugatePointDepth;
+    std::map<double, double> mSpreadMiddle;
+    std::map<double, double> mSpreadLongEdge;
 
 public:
-    Camera(uint32_t aWidth, uint32_t aHeight, double aPixelSize)
-        : mWidth(aWidth), mHeight(aHeight), mPixelSize(aPixelSize) {}
+    Camera(YAML::Node const& aNode);
     virtual ~Camera() = default;
 
     Camera(Camera&&) = delete;
     Camera(const Camera&) = delete;
     void operator=(Camera&&) = delete;
     void operator=(const Camera&) = delete;
-
-    uint32_t getWidth() const { return mWidth; }
-    uint32_t getHeight() const { return mHeight; }
-    double getPixelSize() const { return mPixelSize; }
 
     // Physical camera: grabs a frame. Simulated camera: renders one from its own scene.
     virtual cv::Mat capture() = 0;

@@ -1,5 +1,5 @@
 # every length is in mm
-Camera
+camera
   type: simulated # or real
   resolution: [1920, 1080] # width, height
   pixelSize: 0.0005
@@ -15,20 +15,54 @@ Camera
     - {roc: -0.021187519, thickness: 14.642815, radius: 85.243965130}
   # for calibrated real or simulated cameras
   calibration:
-    # TODO 2 vignetting 2-variable polynomials along a ray and a focal setting range
-    # TODO P conjugate point depth 2-variable polynomial along a ray and a focal setting range
+    vignetting:
+      outer:
+        degrees: [4, 2]
+        xMins: [0, -1]
+        spanOriginals: [9.5, 2.8000000000000003]
+        coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
+        rrmsError: 5.00054894854412e-07
+      inner:
+        degrees: [4, 2]
+        xMins: [0, -1]
+        spanOriginals: [9.5, 2.8000000000000003]
+        coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
+        rrmsError: 5.00054894854412e-07
+    conjugatePointDepth:
+      degrees: [4, 2]
+      xMins: [0, -1]
+      spanOriginals: [9.5, 2.8000000000000003]
+      coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
+      rrmsError: 5.00054894854412e-07
     spread:
       middle:   {f2.8: 0.000000, f4: 0.000000, f5.6: 0.000000, f8: 0.000000}
       longEdge: {f2.8: 0.000000, f4: 0.000000, f5.6: 0.000000, f8: 0.000000}
-  # only needed for initial simulations
-  position:
-    location: [0, 0, 0] # in display coordinates
-    orientation: [0, 0, 0] # in display coordinates, in degrees TODO find a better representation than Euler angles
-Display
+# only needed for initial simulations
+cameraPositions:
+    - location: [10, 0, 0] # in display coordinates
+      orientation: [-1, 0, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
+    - location: [0, 10, 0] # in display coordinates
+      orientation: [0, -1, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
+display
   type: simulated # or real
   resolution: [1920, 1080] # width, height
   pixelSize: 0.5 # in mm
   calibration:
-    # TODO 2-variable polynomial for surface deviation from ideal plane
-    # TODO 1-variable polynomial for needed gamma correction
-    # TODO 1-variable polynomial for brightness dependence in the function of an angle of incidence
+    surfaceDeviation:
+      degrees: [4, 2]
+      xMins: [0, -1]
+      spanOriginals: [9.5, 2.8000000000000003]
+      coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
+      rrmsError: 5.00054894854412e-07
+    gammaCorrection:
+      degrees: [4, 2]
+      xMins: [0, -1]
+      spanOriginals: [9.5, 2.8000000000000003]
+      coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
+      rrmsError: 5.00054894854412e-07
+    luminanceFalloff:
+      degrees: [5]
+      xMins: [0]
+      spanOriginals: [9.5]
+      coefficients: [0.6218853253555481, -0.2953954683818688, 0.07015114125832998, -0.011107533054440004, 0.0013337573720136825, -0.00012647965158025035]
+      rrmsError: 1.991413248718523e-08

@@ -1,8 +1,12 @@
 #ifndef DEFLECTOMETRY_DISPLAY_H
 #define DEFLECTOMETRY_DISPLAY_H
 
-#include <cstdint>
 #include <opencv2/core/mat.hpp>
+
+#include "yamlHelpers.h"
+#include "mathUtil.h"
+#include "Device.h"
+#include "Ray.h"
 
 
 namespace deflectometry {
@@ -10,15 +14,18 @@ namespace deflectometry {
 // The world coordinate system is tied to the display,
 // with +x right, +y down and +z into the screen, towards the viewer.
 // The origin is at the centre of the top-left pixel. This is a right-handed frame (x × y = z).
-class Display {
+class Display : public Device {
 protected:
-    uint32_t mWidth;
-    uint32_t mHeight;
-    double   mPixelSize;
+    static constexpr char cYamlKeySurfaceDeviation[] = "surfaceDeviation";
+    static constexpr char cYamlKeyGammaCorrection[]  = "gammaCorrection";
+    static constexpr char cYamlKeyLuminanceFalloff[] = "luminanceFalloff";
+    
+    PolynomApprox mSurfaceDeviation;
+    PolynomApprox mGammaCorrection;
+    PolynomApprox mLuminanceFalloff;
 
 public:
-    Display(uint32_t aWidth, uint32_t aHeight, double aPixelSize)
-        : mWidth(aWidth), mHeight(aHeight), mPixelSize(aPixelSize) {}   
+    Display(YAML::Node const& aNode);
     virtual ~Display() = default;
 
     Display(Display&&) = delete;
