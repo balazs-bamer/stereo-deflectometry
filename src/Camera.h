@@ -6,6 +6,7 @@
 
 #include "yamlHelpers.h"
 #include "mathUtil.h"
+#include "CameraPosition.h"
 #include "Device.h"
 #include "Ray.h"
 
@@ -35,6 +36,7 @@ protected:
     static constexpr char cYamlKeyMiddle[]              = "middle";
     static constexpr char cYamlKeyLongEdge[]            = "longEdge";
 
+    CameraPosition mPosition;
     PolynomApprox mVignettingOuter;
     PolynomApprox mVignettingInner;
     PolynomApprox mConjugatePointDepth;
@@ -49,6 +51,8 @@ public:
     Camera(const Camera&) = delete;
     void operator=(Camera&&) = delete;
     void operator=(const Camera&) = delete;
+
+    void setPosition(CameraPosition const& aPosition) { mPosition = aPosition; }
 
     // Physical camera: grabs a frame. Simulated camera: renders one from its own scene.
     virtual cv::Mat capture() = 0;

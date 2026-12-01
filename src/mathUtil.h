@@ -169,6 +169,7 @@ public:
   PolynomApprox& operator=(PolynomApprox &&) = default;
 
   double getRrmsError() const { return mRrmsError; }
+  uint32_t getVariableCount() const { return mVariableCount; }
 
   double eval(std::initializer_list<double> const& aVariables) const {
     std::vector<double> variables;  // Hope they fit in the default reserve. Probably yes.

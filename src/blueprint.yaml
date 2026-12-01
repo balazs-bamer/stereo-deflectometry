@@ -40,9 +40,9 @@ camera
 # only needed for initial simulations
 cameraPositions:
     - location: [10, 0, 0] # in display coordinates
-      orientation: [-1, 0, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
+      direction: [-1, 0, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
     - location: [0, 10, 0] # in display coordinates
-      orientation: [0, -1, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
+      direction: [0, -1, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
 display
   type: simulated # or real
   resolution: [1920, 1080] # width, height

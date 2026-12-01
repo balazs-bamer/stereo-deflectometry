@@ -203,6 +203,8 @@ add_library(deflectometryCore STATIC
     Device.cpp
     Camera.h
     Camera.cpp
+    CameraPosition.h
+    CameraPosition.cpp
     Display.h
     Display.cpp
     Mirror.h
