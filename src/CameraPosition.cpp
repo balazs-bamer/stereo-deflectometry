@@ -1,34 +1,34 @@
+#include <vector>
 #include "CameraPosition.h"
 #include "yamlHelpers.h"
 
 namespace deflectometry {
 
-CameraPosition::CameraPosition(YAML::Node const& aNode)
-: mCameraToDisplay(igen::Isometry3d::Identity()) {
+CameraPosition::CameraPosition(YAML::Node const& aNode) {
     auto const nodeLocation  = requireKey(aNode, cYamlKeyLocation);
     auto const nodeDirection = requireKey(aNode, cYamlKeyDirection);
     auto const rawLocation  = nodeLocation.as<std::vector<double>>();
     auto const rawDirection = nodeDirection.as<std::vector<double>>();
 
     if(rawLocation.size() != 3u) {
-      throw std::invalid_argument(nodeLocation.Mark(), "CameraPosition::CameraPosition: location must have exactly 3 components");
+      throw YAML::RepresentationException(nodeLocation.Mark(), "CameraPosition::CameraPosition: location must have exactly 3 components");
     }
     else if(rawDirection.size() != 3u) {
-      throw std::invalid_argument(nodeDirection.Mark(), "CameraPosition::CameraPosition: direction must have exactly 3 components");
+      throw YAML::RepresentationException(nodeDirection.Mark(), "CameraPosition::CameraPosition: direction must have exactly 3 components");
     }
     else {} // nothing to do
     // direction: where the camera looks, in display coordinates (it doesn't need to be unit length).
     // roll: radians about the optical axis. Positive turns the image X axis toward Y,
     // which is clockwise seen from behind the camera.
     // up: the world direction that should appear at the top of the image. The default is screen up.
-    Eigen::Vector3d const& location(rawLocation.data());
-    Eigen::Vector3d const& direction(rawDirection.data());
+    Eigen::Vector3d const location(rawLocation.data());
+    Eigen::Vector3d const direction(rawDirection.data());
     double const roll = 0.0;
-    Eigen::Vector3d const& up = -Eigen::Vector3d::UnitY();
+    Eigen::Vector3d const up = -Eigen::Vector3d::UnitY();
     Eigen::Vector3d const z = direction.normalized();
     Eigen::Vector3d const x = z.cross(up);
     if(x.norm() < 1e-6 * up.norm()) {
-        throw std::invalid_argument("CameraPosition::CameraPosition: the viewing direction is parallel to up");
+        throw YAML::RepresentationException(nodeDirection.Mark(), "CameraPosition::CameraPosition: the viewing direction is parallel to up");
     }
     else {} // nothing to do
     Eigen::Matrix3d axes;

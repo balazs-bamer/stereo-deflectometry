@@ -1,5 +1,5 @@
 # every length is in mm
-camera
+camera:
   type: simulated # or real
   resolution: [1920, 1080] # width, height
   pixelSize: 0.0005
@@ -35,15 +35,15 @@ camera
       coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
       rrmsError: 5.00054894854412e-07
     spread:
-      middle:   {f2.8: 0.000000, f4: 0.000000, f5.6: 0.000000, f8: 0.000000}
-      longEdge: {f2.8: 0.000000, f4: 0.000000, f5.6: 0.000000, f8: 0.000000}
+      middle:   {"2.8": 0.000000, "4": 0.000000, "5.6": 0.000000, "8": 0.000000}
+      longEdge: {"2.8": 0.000000, "4": 0.000000, "5.6": 0.000000, "8": 0.000000}
 # only needed for initial simulations
 cameraPositions:
     - location: [10, 0, 0] # in display coordinates
       direction: [-1, 0, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
     - location: [0, 10, 0] # in display coordinates
       direction: [0, -1, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
-display
+display:
   type: simulated # or real
   resolution: [1920, 1080] # width, height
   pixelSize: 0.5 # in mm

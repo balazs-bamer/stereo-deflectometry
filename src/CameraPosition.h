@@ -2,6 +2,7 @@
 #define DEFLECTOMETRY_CAMERAPOSITION_H
 
 #include <Eigen/Core>
+#include <Eigen/Geometry>
 #include "yamlHelpers.h"
 
 namespace deflectometry {

@@ -1,4 +1,3 @@
-#include <stdexcept>
 #include "Camera.h"
 #include "yamlHelpers.h"
 
@@ -6,19 +5,31 @@ namespace deflectometry {
 
 Camera::Camera(YAML::Node const& aNode) : Device(aNode) {
     if(aNode.contains(cYamlKeyCalibration)) {
-        auto const calibration = aNode[cYamlKeyCalibration];
-        mVignettingOuter = PolynomApprox(requireKey(calibration, cYamlKeyVignetting));
-        mVignettingInner = PolynomApprox(requireKey(calibration, cYamlKeyVignetting));
-        mConjugatePointDepth = PolynomApprox(requireKey(calibration, cYamlKeyConjugatePointDepth));
-        if(mVignettingOuter.getVariableCount() != 2u || mVignettingInner.getVariableCount() != 2u || mConjugatePointDepth.getVariableCount() != 2u) {
-            throw std::invalid_argument("Camera: calibration polynoms must have two variables");
+        auto const nodeCalibration         = aNode[cYamlKeyCalibration];
+        auto const nodeVignetting          = requireKey(nodeCalibration, cYamlKeyVignetting);
+        auto const nodeVignettingOuter     = requireKey(nodeVignetting, cYamlKeyOuter);
+        auto const nodeVignettingInner     = requireKey(nodeVignetting, cYamlKeyInner);
+        auto const nodeConjugatePointDepth = requireKey(nodeCalibration, cYamlKeyConjugatePointDepth);
+        mVignettingOuter     = PolynomApprox(nodeVignettingOuter);
+        mVignettingInner     = PolynomApprox(nodeVignettingInner);
+        mConjugatePointDepth = PolynomApprox(nodeConjugatePointDepth);
+        if(mVignettingOuter.getVariableCount() != 2u) {
+            throw YAML::RepresentationException(nodeVignettingOuter.Mark(), "Camera: vignetting outer must have two variables");
+        }
+        else if(mVignettingInner.getVariableCount() != 2u) {
+            throw YAML::RepresentationException(nodeVignettingInner.Mark(), "Camera: vignetting inner must have two variables");
+        }
+        else if(mConjugatePointDepth.getVariableCount() != 2u) {
+            throw YAML::RepresentationException(nodeConjugatePointDepth.Mark(), "Camera: conjugatePointDepth must have two variables");
         }
         else {} // nothing to do
-        auto const spread = requireKey(calibration, cYamlKeySpread);
-        for(auto const& entry : requireKey(spread, cYamlKeyMiddle).as<std::map<double, double>>()) {
+        auto const nodeSpread         = requireKey(nodeCalibration, cYamlKeySpread);
+        auto const nodeSpreadMiddle   = requireKey(nodeSpread, cYamlKeyMiddle);
+        auto const nodeSpreadLongEdge = requireKey(nodeSpread, cYamlKeyLongEdge);
+        for(auto const& entry : nodeSpreadMiddle.as<std::map<double, double>>()) {
             mSpreadMiddle[entry.first] = entry.second;
         }
-        for(auto const& entry : requireKey(spread, cYamlKeyLongEdge).as<std::map<double, double>>()) {
+        for(auto const& entry : nodeSpreadLongEdge.as<std::map<double, double>>()) {
             mSpreadLongEdge[entry.first] = entry.second;
         }
         mCalibrated = true;
