@@ -2,6 +2,8 @@
 #define DEFLECTOMETRY_PHASEMEASURE_H
 
 #include "Types.h"
+#include "Camera.h"
+#include "Display.h"
 
 #include <opencv2/core/mat.hpp>
 #include <cstdint>
@@ -20,9 +22,12 @@ struct PhaseMap {
 
 class PhaseMeasure {
 protected:
+    Camera const& mCamera;
+    Display const& mDisplay;
 
 public:
-    PhaseMeasure() = default;
+    PhaseMeasure(Camera const& aCamera, Display const& aDisplay)
+        : mCamera(aCamera), mDisplay(aDisplay) {}
     virtual ~PhaseMeasure() = default;
 
     PhaseMeasure(PhaseMeasure&&) = delete;

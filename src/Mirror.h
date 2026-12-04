@@ -2,6 +2,7 @@
 #define DEFLECTOMETRY_MIRROR_H
 
 #include "Types.h"
+#include "Display.h"
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
@@ -12,9 +13,10 @@ namespace deflectometry {
 class Mirror {
 protected:
     CoordinateTransform mTransform2world;
+    Display const&      mDisplay;
 
 public:
-    Mirror() = default;
+    Mirror(Display const& aDisplay) : mDisplay(aDisplay) {}
     virtual ~Mirror() = default;
 
     Mirror(Mirror&&) = delete;
@@ -24,8 +26,8 @@ public:
 
     void setTransform2world(CoordinateTransform const& aTransform) { mTransform2world = aTransform; }
 
-    virtual Values      reflectLight(Rays& aRaysInCameraSpace) const = 0;
-    virtual Locations2d reflectLocations(Rays& aRaysInCameraSpace) const = 0;
+    virtual Values      reflectLight(Rays& aRaysInMirrorSpace) const = 0;
+    virtual Locations2d reflectLocations(Rays& aRaysInMirrorSpace) const = 0;
 };
 
 } // namespace deflectometry

@@ -2,7 +2,7 @@
 #define DEFLECTOMETRY_THBFIT_H
 
 #include "Types.h"
-#include "Mirror.h"
+#include "Camera.h"
 
 #include <cstdint>
 #include <memory>
@@ -23,9 +23,10 @@ struct Correspondences {
 // Fits a THB spline height field to the correspondences of one or more cameras.
 class ThbFit {
 protected:
+    Camera const& mCamera;
 
 public:
-    ThbFit() = default;
+    ThbFit(Camera const& aCamera) : mCamera(aCamera) {}
     virtual ~ThbFit() = default;
 
     ThbFit(ThbFit&&) = delete;

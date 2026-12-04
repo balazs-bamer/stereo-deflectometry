@@ -5,6 +5,8 @@
 #include "mathUtil.h"
 #include "CoordinateTransform.h"
 #include "Device.h"
+#include "Mirror.h"
+#include "Display.h"
 #include "Types.h"
 
 #include <Eigen/Core>
@@ -34,6 +36,8 @@ protected:
     static constexpr char cYamlKeyMiddle[]              = "middle";
     static constexpr char cYamlKeyLongEdge[]            = "longEdge";
 
+    Mirror const&            mMirror;
+    Display const&           mDisplay;
     // ratio of upper band of CCD with definitely no view of the mirror.
     double                   mDirectCalibrationViewBand = 0.3;  
     CoordinateTransform      mTransform2world;
@@ -44,7 +48,7 @@ protected:
     std::map<double, double> mSpreadLongEdge;
 
 public:
-    Camera(YAML::Node const& aNode);
+    Camera(YAML::Node const& aNode, Mirror const& aMirror, Display const& aDisplay);
     virtual ~Camera() = default;
 
     Camera(Camera&&) = delete;

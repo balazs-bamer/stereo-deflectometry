@@ -3,7 +3,10 @@
 
 namespace deflectometry {
 
-Camera::Camera(YAML::Node const& aNode) : Device(aNode) {
+Camera::Camera(YAML::Node const& aNode, Mirror const& aMirror, Display const& aDisplay)
+    : Device(aNode)
+    , mMirror(aMirror)
+    , mDisplay(aDisplay) {
     mDirectCalibrationViewBand = requireKey(aNode, cYamlKeyDcvb).as<double>();
     if(aNode.contains(cYamlKeyCalibration)) {
         auto const nodeCalibration         = aNode[cYamlKeyCalibration];

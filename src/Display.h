@@ -33,8 +33,8 @@ public:
     void operator=(Display&&) = delete;
     void operator=(const Display&) = delete;
 
-    virtual Values      getPixels(Rays& aRaysInMirrorSpace) const = 0;
-    virtual Locations2d getLocations(Rays& aRaysInMirrorSpace) const = 0;
+    virtual Values      getPixels(Rays& aRaysInWorldSpace) const = 0;
+    virtual Locations2d getLocations(Rays& aRaysInWorldSpace) const = 0;
 
     // Frequency in cycles per display dimension determined by aAlongX, phase in radians.
     // Used for camera calibration and for phase measuring.
