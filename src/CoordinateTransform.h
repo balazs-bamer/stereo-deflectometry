@@ -24,6 +24,7 @@ private:
     
 public:
     CoordinateTransform() : mForward(Eigen::Isometry3d::Identity()), mBackward(Eigen::Isometry3d::Identity()) {}
+    explicit CoordinateTransform(Eigen::Isometry3d const& aForward) : mForward(aForward), mBackward(aForward.inverse()) {}
     CoordinateTransform(YAML::Node const& aNode);
 
     CoordinateTransform(CoordinateTransform&&) = default;

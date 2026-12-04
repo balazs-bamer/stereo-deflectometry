@@ -7,6 +7,7 @@ Camera::Camera(YAML::Node const& aNode, Mirror const& aMirror, Display const& aD
     : Device(aNode)
     , mMirror(aMirror)
     , mDisplay(aDisplay) {
+    updateTransform2mirror();  // mTransform2world is still the identity here
     mDirectCalibrationViewBand = requireKey(aNode, cYamlKeyDcvb).as<double>();
     if(aNode.contains(cYamlKeyCalibration)) {
         auto const nodeCalibration         = aNode[cYamlKeyCalibration];

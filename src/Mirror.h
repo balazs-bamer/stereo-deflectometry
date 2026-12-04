@@ -25,6 +25,7 @@ public:
     void operator=(const Mirror&) = delete;
 
     void setTransform2world(CoordinateTransform const& aTransform) { mTransform2world = aTransform; }
+    CoordinateTransform const& getTransform2world() const { return mTransform2world; }
 
     virtual Values      reflectLight(Rays& aRaysInMirrorSpace) const = 0;
     virtual Locations2d reflectLocations(Rays& aRaysInMirrorSpace) const = 0;

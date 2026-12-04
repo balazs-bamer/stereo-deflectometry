@@ -41,6 +41,7 @@ protected:
     // ratio of upper band of CCD with definitely no view of the mirror.
     double                   mDirectCalibrationViewBand = 0.3;  
     CoordinateTransform      mTransform2world;
+    CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
     PolynomApprox            mVignettingOuter;
     PolynomApprox            mVignettingInner;
     PolynomApprox            mConjugatePointDepth;
@@ -56,7 +57,14 @@ public:
     void operator=(Camera&&) = delete;
     void operator=(const Camera&) = delete;
 
-    void setTransform2world(CoordinateTransform const& aTransform) { mTransform2world = aTransform; }
+    void setTransform2world(CoordinateTransform const& aTransform) {
+        mTransform2world = aTransform;
+        updateTransform2mirror();
+    }
+
+    void updateTransform2mirror() {
+        mTransform2mirror = CoordinateTransform(mMirror.getTransform2world().getBackward() * mTransform2world.getForward());
+    }
 
     // Physical camera: grabs a frame. Simulated camera: renders one from its own scene.
     virtual cv::Mat capture() = 0;
