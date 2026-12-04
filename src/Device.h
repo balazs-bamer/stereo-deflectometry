@@ -1,9 +1,10 @@
 #ifndef DEFLECTOMETRY_DEVICE_H
 #define DEFLECTOMETRY_DEVICE_H
 
+#include <yaml-cpp/yaml.h>
+
 #include <cstdint>
 
-#include <yaml-cpp/yaml.h>
 
 namespace deflectometry {
 

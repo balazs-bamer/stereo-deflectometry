@@ -1,14 +1,14 @@
 #ifndef DEFLECTOMETRY_CAMERA_H
 #define DEFLECTOMETRY_CAMERA_H
 
-#include <Eigen/Core>
-#include <opencv2/core/mat.hpp>
-
 #include "yamlHelpers.h"
 #include "mathUtil.h"
-#include "CameraPosition.h"
+#include "CoordinateTransform.h"
 #include "Device.h"
-#include "Ray.h"
+#include "Types.h"
+
+#include <Eigen/Core>
+#include <opencv2/core/mat.hpp>
 
 
 namespace deflectometry {
@@ -25,9 +25,7 @@ namespace deflectometry {
 // or the driver's own flip controls can change the above behaviour.
 class Camera : public Device {
 protected:
-    static constexpr char cYamlKeyPixelSize[]           = "pixelSize";
-    static constexpr char cYamlKeyResolution[]          = "resolution";
-    static constexpr char cYamlKeyCalibration[]         = "calibration";
+    static constexpr char cYamlKeyDcvb[]                = "directCalibrationViewBand";
     static constexpr char cYamlKeyVignetting[]          = "vignetting";
     static constexpr char cYamlKeyOuter[]               = "outer";
     static constexpr char cYamlKeyInner[]               = "inner";
@@ -36,10 +34,12 @@ protected:
     static constexpr char cYamlKeyMiddle[]              = "middle";
     static constexpr char cYamlKeyLongEdge[]            = "longEdge";
 
-    CameraPosition mPosition;
-    PolynomApprox mVignettingOuter;
-    PolynomApprox mVignettingInner;
-    PolynomApprox mConjugatePointDepth;
+    // ratio of upper band of CCD with definitely no view of the mirror.
+    double                   mDirectCalibrationViewBand = 0.3;  
+    CoordinateTransform      mTransform2world;
+    PolynomApprox            mVignettingOuter;
+    PolynomApprox            mVignettingInner;
+    PolynomApprox            mConjugatePointDepth;
     std::map<double, double> mSpreadMiddle;
     std::map<double, double> mSpreadLongEdge;
 
@@ -52,14 +52,13 @@ public:
     void operator=(Camera&&) = delete;
     void operator=(const Camera&) = delete;
 
-    void setPosition(CameraPosition const& aPosition) { mPosition = aPosition; }
+    void setTransform2world(CoordinateTransform const& aTransform) { mTransform2world = aTransform; }
 
     // Physical camera: grabs a frame. Simulated camera: renders one from its own scene.
     virtual cv::Mat capture() = 0;
 
-    // Measurement ray of each pixel position, in world coordinates.
-    // Pixel positions are (column, row), the origin is the centre of the top-left pixel.
-    virtual Rays pixelRays(const Eigen::Matrix2Xd& aPixels) const = 0;
+    // Result in world coordinates, as in 3D, but with x=0.
+    virtual Locations2d getActualDisplayLocations() const = 0;
 };
 
 } // namespace deflectometry

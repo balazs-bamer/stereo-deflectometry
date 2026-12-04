@@ -203,13 +203,13 @@ add_library(deflectometryCore STATIC
     Device.cpp
     Camera.h
     Camera.cpp
-    CameraPosition.h
-    CameraPosition.cpp
+    CoordinateTransform.h
+    CoordinateTransform.cpp
     Display.h
     Display.cpp
     Mirror.h
     PhaseMeasure.h
-    Ray.h
+    Types.h
     ThbFit.h
     mathUtil.cpp
     mathUtil.h

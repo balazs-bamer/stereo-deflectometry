@@ -3,6 +3,7 @@ camera:
   type: simulated # or real
   resolution: [1920, 1080] # width, height
   pixelSize: 0.0005
+  directCalibrationViewBand: 0.3  # ratio of upper band of CCD with definitely no view of the mirror.
   # lens is needed for simulated cameras without a calibration part
   lens:  # Tessar from Goptical examples. Supported type is AbbeVd, later also AbbeVe
     - {roc: 0.031186861, thickness: 14.934638, radius: 4.627804137, material: {type: AbbeVd, n_d: 1.607170, V_d: 59.5002}}
@@ -39,10 +40,14 @@ camera:
       longEdge: {"2.8": 0.000000, "4": 0.000000, "5.6": 0.000000, "8": 0.000000}
 # only needed for initial simulations
 cameraPositions:
-    - location: [10, 0, 0] # in display coordinates
-      direction: [-1, 0, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
-    - location: [0, 10, 0] # in display coordinates
-      direction: [0, -1, 0] # in display coordinates, vector showing the direction of the camera, roll is 0.
+    - location: [10, 0, 0] # in world coordinates
+      direction: [-1, 0, 0] # in world coordinates, vector showing the direction of the camera, roll is 0.
+    - location: [0, 10, 0] # in world coordinates
+      direction: [0, -1, 0] # in world coordinates, vector showing the direction of the camera, roll is 0.
+# only needed for initial simulations
+mirrorPosition:
+  location: [5, 5, 0] # in world coordinates
+  direction: [-0.7071067811865476, -0.7071067811865476, 0] # in world coordinates, vector showing the direction of the mirror, roll is so that mirror X points towards the display center.
 display:
   type: simulated # or real
   resolution: [1920, 1080] # width, height

@@ -1,12 +1,12 @@
 #ifndef DEFLECTOMETRY_DISPLAY_H
 #define DEFLECTOMETRY_DISPLAY_H
 
-#include <opencv2/core/mat.hpp>
-
 #include "yamlHelpers.h"
 #include "mathUtil.h"
 #include "Device.h"
-#include "Ray.h"
+#include "Types.h"
+
+#include <opencv2/core/mat.hpp>
 
 
 namespace deflectometry {
@@ -33,7 +33,14 @@ public:
     void operator=(Display&&) = delete;
     void operator=(const Display&) = delete;
 
-    virtual void render(const cv::Mat& aImage) const = 0;
+    virtual Values      getPixels(Rays& aRaysInMirrorSpace) const = 0;
+    virtual Locations2d getLocations(Rays& aRaysInMirrorSpace) const = 0;
+
+    // Frequency in cycles per display dimension determined by aAlongX, phase in radians.
+    // Used for camera calibration and for phase measuring.
+    virtual void        renderFringes(double const aFrequency, double const aPhase, bool const aAlongX) = 0;
+    virtual void        renderCalibrationSpot(double const aWorldX, double const aWorldY, double const aRadius) = 0;
+    // TODO consider a rectangular point array pattern.
 };
 
 } // namespace deflectometry

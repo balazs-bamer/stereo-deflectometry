@@ -5,7 +5,6 @@
 #include "Display.h"
 #include "Mirror.h"
 #include "PhaseMeasure.h"
-#include "Ray.h"
 #include "ThbFit.h"
 
 // Defines the itom API function table in this translation unit (exactly one per executable).
