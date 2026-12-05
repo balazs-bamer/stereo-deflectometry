@@ -3,7 +3,7 @@
 
 namespace deflectometry {
 
-Camera::Camera(YAML::Node const& aNode, Mirror const& aMirror, Display const& aDisplay)
+Camera::Camera(YAML::Node const& aNode, Mirror& aMirror, Display& aDisplay)
     : Device(aNode)
     , mMirror(aMirror)
     , mDisplay(aDisplay) {

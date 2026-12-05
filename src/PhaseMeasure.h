@@ -22,11 +22,11 @@ struct PhaseMap {
 
 class PhaseMeasure {
 protected:
-    Camera const& mCamera;
-    Display const& mDisplay;
+    Camera&  mCamera;
+    Display& mDisplay;
 
 public:
-    PhaseMeasure(Camera const& aCamera, Display const& aDisplay)
+    PhaseMeasure(Camera& aCamera, Display& aDisplay)
         : mCamera(aCamera), mDisplay(aDisplay) {}
     virtual ~PhaseMeasure() = default;
 
@@ -35,8 +35,10 @@ public:
     void operator=(PhaseMeasure&&) = delete;
     void operator=(const PhaseMeasure&) = delete;
 
-    // Camera localization based on direct display view and full PSCP results.
-    virtual CameraLocations getCameraLocations() = 0;
+    // Camera localization and real pixel image positions based on direct display view
+    // and full PSCP results.
+    // Calls Camera::capture() and Display::renderFringes() internally.
+    virtual RealCameraInfo getRealCameraInfo() = 0;
 };
 
 } // namespace deflectometry

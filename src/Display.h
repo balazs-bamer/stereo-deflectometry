@@ -33,14 +33,17 @@ public:
     void operator=(Display&&) = delete;
     void operator=(const Display&) = delete;
 
-    virtual Values      getPixels(Rays& aRaysInWorldSpace) const = 0;
-    virtual Locations2d getLocations(Rays& aRaysInWorldSpace) const = 0;
+    virtual Values      getPixels(Rays const& aRaysInWorldSpace) const = 0;
+    virtual Locations2d getLocations(Rays const& aRaysInWorldSpace) const = 0;
 
     // Frequency in cycles per display dimension determined by aAlongX, phase in radians.
     // Used for camera calibration and for phase measuring.
     virtual void        renderFringes(double const aFrequency, double const aPhase, bool const aAlongX) = 0;
-    virtual void        renderCalibrationSpot(double const aWorldX, double const aWorldY, double const aRadius) = 0;
+    virtual void        renderCameraCalibrationSpot(double const aWorldX, double const aWorldY, double const aRadius) = 0;
     // TODO consider a rectangular point array pattern.
+    virtual void        renderGammaCalibrationPattern() = 0;
+    virtual void        renderLuminanceFalloffCalibrationPattern() = 0;
+    virtual void        renderSurfaceDeviationCalibrationPattern() = 0;
 };
 
 } // namespace deflectometry

@@ -4,6 +4,7 @@
 #include "CoordinateTransform.h"
 
 #include <Eigen/Core>
+#include <array>
 #include <vector>
 #include <unordered_map>
 
@@ -11,6 +12,7 @@
 namespace deflectometry {
 
 using Locations2d  = Eigen::Matrix2Xd;
+using Locations2dI = Eigen::Matrix2Xi;
 using Locations3d  = Eigen::Matrix3Xd;
 using Directions2d = Eigen::Matrix3Xd;
 using Values       = std::vector<double>;
@@ -28,23 +30,20 @@ struct Rays {
     Directions2d mDirections;
 };
 
-struct Pixel {
-    uint32_t mX;
-    uint32_t mY;
+// Pixels and their corresponding 2D locations in world coordinates. As in 3D, but z=0.
+// The locations are in the same order as the pixels.
+struct PixelLocations {
+    Locations2d         mLocations;
+    Locations2dI        mPixels;
 };
 
-struct PixelHash {
-    std::size_t operator()(Pixel const& aPixel) const noexcept {
-        return std::hash<uint32_t>{}(aPixel.mX) ^ (std::hash<uint32_t>{}(aPixel.mY) << 1);
-    }
-};
+using StereoPixelLocations = std::array<PixelLocations, 2>;
 
-struct CameraLocations {
-    CoordinateTransform                            mTransformCamera2world;
-    Locations2d                                    mLocations;
-    std::unordered_map<Pixel, uint32_t, PixelHash> mPixelToIndex;
+struct RealCameraInfo {
+    CoordinateTransform mTransformCamera2world;
+    PixelLocations      mPixelLocations;
 };
 
 } // namespace deflectometry
 
-#endif // DEFLECTOMETRY_RAY_H
+#endif // DEFLECTOMETRY_TYPES_H

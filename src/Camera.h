@@ -36,8 +36,8 @@ protected:
     static constexpr char cYamlKeyMiddle[]              = "middle";
     static constexpr char cYamlKeyLongEdge[]            = "longEdge";
 
-    Mirror const&            mMirror;
-    Display const&           mDisplay;
+    Mirror&                  mMirror;
+    Display&                 mDisplay;
     // ratio of upper band of CCD with definitely no view of the mirror.
     double                   mDirectCalibrationViewBand = 0.3;  
     CoordinateTransform      mTransform2world;
@@ -49,7 +49,7 @@ protected:
     std::map<double, double> mSpreadLongEdge;
 
 public:
-    Camera(YAML::Node const& aNode, Mirror const& aMirror, Display const& aDisplay);
+    Camera(YAML::Node const& aNode, Mirror& aMirror, Display& aDisplay);
     virtual ~Camera() = default;
 
     Camera(Camera&&) = delete;
@@ -66,11 +66,13 @@ public:
         mTransform2mirror = CoordinateTransform(mMirror.getTransform2world().getBackward() * mTransform2world.getForward());
     }
 
-    // Physical camera: grabs a frame. Simulated camera: renders one from its own scene.
+    // Physical camera: grabs a frame.
+    // Simulated camera: renders one from its own scene, calls Mirror::reflectLight() internally.
     virtual cv::Mat capture() = 0;
 
     // Result in world coordinates, as in 3D, but with x=0.
-    virtual Locations2d getActualDisplayLocations() const = 0;
+    // Calls Mirror::reflectLocations() internally.
+    virtual PixelLocations getEstimatedPixelLocations() const = 0;
 };
 
 } // namespace deflectometry

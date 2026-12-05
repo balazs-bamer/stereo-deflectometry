@@ -5,7 +5,6 @@
 #include "Display.h"
 #include "Mirror.h"
 #include "PhaseMeasure.h"
-#include "ThbFit.h"
 
 // Defines the itom API function table in this translation unit (exactly one per executable).
 #define ITOM_IMPORT_API
@@ -34,7 +33,6 @@ static_assert(std::is_abstract_v<deflectometry::Camera>);
 static_assert(std::is_abstract_v<deflectometry::Display>);
 static_assert(std::is_abstract_v<deflectometry::Mirror>);
 static_assert(std::is_abstract_v<deflectometry::PhaseMeasure>);
-static_assert(std::is_abstract_v<deflectometry::ThbFit>);
 
 
 namespace {
