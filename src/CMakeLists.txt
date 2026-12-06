@@ -252,6 +252,7 @@ add_library(deflectometryCore STATIC
     LinearAlgebra.h
     Mirror.h
     MirrorThbs.h
+    MirrorThbs.cpp
     PhaseMeasure.h
     PhaseMeasure3.h
     Types.h
@@ -278,8 +279,12 @@ if(DEFLECTOMETRY_USE_CALIBRATION)
         "${CALIBRATION_SOURCE_DIR}/DisplayFit.h"
         "${CALIBRATION_SOURCE_DIR}/DisplayFit.cpp"
         "${CALIBRATION_SOURCE_DIR}/MirrorZernike.h"
+        "${CALIBRATION_SOURCE_DIR}/MirrorZernike.cpp"
         "${CALIBRATION_SOURCE_DIR}/PhaseMeasure7.h"
         "${CALIBRATION_SOURCE_DIR}/PhaseMeasureDual.h"
+        "${CALIBRATION_SOURCE_DIR}/PhaseMeasureDual.cpp"
+        "${CALIBRATION_SOURCE_DIR}/Zernike.h"
+        "${CALIBRATION_SOURCE_DIR}/Zernike.cpp"
     )
     target_include_directories(deflectometryCore PUBLIC "${CALIBRATION_SOURCE_DIR}")
     target_compile_definitions(deflectometryCore PUBLIC USE_CALIBRATION)

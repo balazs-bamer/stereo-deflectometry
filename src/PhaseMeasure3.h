@@ -11,7 +11,7 @@ public:
     PhaseMeasure3(Camera& aCamera, Display& aDisplay)
         : PhaseMeasure(aCamera, aDisplay) {}
 
-    RealCameraInfo getRealCameraInfo() override;
+    RealCameraInfo getRealCameraInfo() override { return {}; } // TODO
 };
 
 } // namespace deflectometry
