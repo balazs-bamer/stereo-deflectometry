@@ -36,12 +36,16 @@ protected:
     static constexpr char cYamlKeyMiddle[]              = "middle";
     static constexpr char cYamlKeyLongEdge[]            = "longEdge";
 
-    Mirror&                  mMirror;
+    Mirror&                  mMirrorRef;
+    MirrorThbs&              mMirrorFit;
     Display&                 mDisplay;
     // ratio of upper band of CCD with definitely no view of the mirror.
     double                   mDirectCalibrationViewBand = 0.3;  
     CoordinateTransform      mTransform2world;
     CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
+    // The pupilDepth and the polynomials below are used to compute chief rays,
+    // distortion and per-pixel ray table.
+    double                   mPupilDepth;
     PolynomApprox            mVignettingOuter;
     PolynomApprox            mVignettingInner;
     PolynomApprox            mConjugatePointDepth;
@@ -49,7 +53,7 @@ protected:
     std::map<double, double> mSpreadLongEdge;
 
 public:
-    Camera(YAML::Node const& aNode, Mirror& aMirror, Display& aDisplay);
+    Camera(YAML::Node const& aNode, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~Camera() = default;
 
     Camera(Camera&&) = delete;
@@ -67,11 +71,11 @@ public:
     }
 
     // Physical camera: grabs a frame.
-    // Simulated camera: renders one from its own scene, calls Mirror::reflectLight() internally.
+    // Simulated camera: renders one from its own scene, calls MirrorRef.reflectLight() internally.
     virtual cv::Mat capture() = 0;
 
-    // Result in world coordinates, as in 3D, but with x=0.
-    // Calls Mirror::reflectLocations() internally.
+    // Result in world coordinates, as in 3D, but with z=0.
+    // Calls MirrorFit.reflectLocations() internally.
     virtual PixelLocations getEstimatedPixelLocations() const = 0;
 };
 

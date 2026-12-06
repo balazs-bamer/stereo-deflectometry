@@ -11,11 +11,14 @@
 
 namespace deflectometry {
 
+class Camera;
+
 using Locations2d  = Eigen::Matrix2Xd;
 using Locations2dI = Eigen::Matrix2Xi;
 using Locations3d  = Eigen::Matrix3Xd;
 using Directions2d = Eigen::Matrix3Xd;
 using Values       = std::vector<double>;
+using Cameras      = std::array<Camera*, 2u>;
 
 // A batch of rays in world coordinates. Column i belongs to ray i, directions are unit vectors.
 // If profiling later shows the vector math matters, switch Ray.h to

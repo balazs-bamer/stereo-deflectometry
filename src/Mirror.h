@@ -32,9 +32,6 @@ public:
 
     // Calls Display::getLocations() internally.
     virtual Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const = 0;
-   
-    // Only in MirrorThbs. MirrorZernike is only used for reference in simulation.
-    virtual void fit(StereoPixelLocations const& aEstimated, StereoPixelLocations const& aActual) = 0;
 };
 
 } // namespace deflectometry

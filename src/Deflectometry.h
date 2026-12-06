@@ -3,7 +3,7 @@
 
 #include "Types.h"
 #include "Camera.h"
-#include "Mirror.h"
+#include "MirrorThbs.h"
 #include "Display.h"
 #include "PhaseMeasure.h"
 
@@ -14,10 +14,11 @@ namespace deflectometry {
 
 class Deflectometry {
 private:
-    std::unique_ptr<Camera>       mCamera;
-    std::unique_ptr<Mirror>       mMirror;
-    std::unique_ptr<Display>      mDisplay;
-    std::unique_ptr<PhaseMeasure> mPhaseMeasure;
+    std::array<std::unique_ptr<Camera>, 2u> mCameras;
+    std::unique_ptr<Mirror>                 mMirrorRef;
+    std::unique_ptr<MirrorThbs>             mMirrorFit;
+    std::unique_ptr<Display>                mDisplay;
+    std::unique_ptr<PhaseMeasure>           mPhaseMeasure;
 
 public:
     Deflectometry(YAML::Node const& aNode);

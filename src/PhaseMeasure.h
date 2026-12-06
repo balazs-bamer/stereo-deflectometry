@@ -12,18 +12,18 @@
 
 namespace deflectometry {
 
-/* Decoding result of one camera. Every map has the camera resolution.
+// Decoding result of one camera. Every map has the camera resolution.
 struct PhaseMap {
     cv::Mat screen;     // CV_64FC2: display pixel position (u, v) seen by each camera pixel
     cv::Mat modulation; // CV_64FC1: fringe modulation, usable as a weight
     cv::Mat valid;      // CV_8UC1: non-zero where decoding succeeded
-};*/
-
+};
 
 class PhaseMeasure {
 protected:
     Camera&  mCamera;
     Display& mDisplay;
+    std::array<PhaseMap> mPhaseMaps;
 
 public:
     PhaseMeasure(Camera& aCamera, Display& aDisplay)

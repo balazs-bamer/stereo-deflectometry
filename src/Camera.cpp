@@ -3,14 +3,16 @@
 
 namespace deflectometry {
 
-Camera::Camera(YAML::Node const& aNode, Mirror& aMirror, Display& aDisplay)
+Camera::Camera(YAML::Node const& aNode, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay)
     : Device(aNode)
-    , mMirror(aMirror)
+    , mMirrorRef(aMirrorRef)
+    , mMirrorFit(aMirrorFit)
     , mDisplay(aDisplay) {
     updateTransform2mirror();  // mTransform2world is still the identity here
     mDirectCalibrationViewBand = requireKey(aNode, cYamlKeyDcvb).as<double>();
     if(aNode.contains(cYamlKeyCalibration)) {
         auto const nodeCalibration         = aNode[cYamlKeyCalibration];
+        mPupilDepth = requireKey(nodeCalibration, cYamlKeyVignetting).as<double>();
         auto const nodeVignetting          = requireKey(nodeCalibration, cYamlKeyVignetting);
         auto const nodeVignettingOuter     = requireKey(nodeVignetting, cYamlKeyOuter);
         auto const nodeVignettingInner     = requireKey(nodeVignetting, cYamlKeyInner);

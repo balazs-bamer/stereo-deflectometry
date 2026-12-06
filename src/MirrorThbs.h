@@ -7,13 +7,22 @@
 
 namespace deflectometry {
 
-class MirrorThbs : public Mirror {
+class MirrorThbs final : public Mirror {
+private:
+    Cameras mCameras;
+
 public:
     explicit MirrorThbs(Display &aDisplay) : Mirror(aDisplay) {}
 
+    void setCameras(Cameras aCameras) { mCameras = aCameras; }
+
     Values      reflectLight(Rays const& aRaysInMirrorSpace) const override;
     Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const override;
-    void        fit() override;
+
+    // Calls getEstimatedPixelLocations for both cameras in each Gauss-Newton step
+    // This is also the place for the stereo depth search in rough-algorithm-plan
+    // Returns σ²(JᵀJ)⁻¹
+    cv::Mat     fit(StereoPixelLocations const& aSeenLocations);
 };
 
 } // namespace deflectometry
