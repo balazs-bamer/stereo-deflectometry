@@ -5,7 +5,7 @@
 #include "mathUtil.h"
 #include "CoordinateTransform.h"
 #include "Device.h"
-#include "Mirror.h"
+#include "MirrorThbs.h"
 #include "Display.h"
 #include "Types.h"
 #include "LinearAlgebra.h"
@@ -67,7 +67,7 @@ public:
     }
 
     void updateTransform2mirror() {
-        mTransform2mirror = CoordinateTransform(mMirror.getTransform2world().getBackward() * mTransform2world.getForward());
+        mTransform2mirror = CoordinateTransform(mMirrorFit.getTransform2world().getBackward() * mTransform2world.getForward());
     }
 
     // Physical camera: grabs a frame.

@@ -8,8 +8,8 @@ namespace deflectometry {
 
 class CameraReal : public Camera {
 public:
-    CameraReal(YAML::Node const& aNode, Mirror& aMirror, Display& aDisplay)
-        : Camera(aNode, aMirror, aDisplay) {}
+    CameraReal(YAML::Node const& aNode, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay)
+        : Camera(aNode, aMirrorRef, aMirrorFit, aDisplay) {}
 
     cv::Mat        capture() override;
     PixelLocations getEstimatedPixelLocations() const override;

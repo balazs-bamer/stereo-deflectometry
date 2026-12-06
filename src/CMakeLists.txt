@@ -130,7 +130,7 @@ endforeach()
 
 # The other submodules, next to itomProject in the repository root.
 set(SUBMODULE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
-foreach(submodule IN ITEMS yaml-cpp goptical cpp-logger gismo)
+foreach(submodule IN ITEMS yaml-cpp cpp-logger gismo)
     if(NOT EXISTS "${SUBMODULE_ROOT}/${submodule}/CMakeLists.txt")
         message(FATAL_ERROR "${submodule} sources not found in ${SUBMODULE_ROOT}/${submodule}. "
                             "Run: git submodule update --init --recursive ${submodule}")
@@ -140,11 +140,34 @@ if(NOT EXISTS "${SUBMODULE_ROOT}/cpp-logger/cpp-memory-manager/PoolAllocator.h")
     message(FATAL_ERROR "cpp-logger's own submodule cpp-memory-manager is missing. "
                         "Run: git submodule update --init --recursive cpp-logger")
 endif()
+
 # The calibration code is in the private submodule calibration-s-d, which has no CMakeLists.txt.
-set(CALIBRATION_SOURCE_DIR "${SUBMODULE_ROOT}/calibration-s-d/src")
-if(NOT EXISTS "${CALIBRATION_SOURCE_DIR}/CameraFit.h")
-    message(FATAL_ERROR "calibration-s-d sources not found in ${CALIBRATION_SOURCE_DIR}. "
-                        "Run: git submodule update --init calibration-s-d")
+# With DEFLECTOMETRY_USE_CALIBRATION its sources are compiled into deflectometryCore, together with
+# goptical, its own submodule, and USE_CALIBRATION is defined for all code using deflectometryCore.
+# Off by default if calibration-s-d is not checked out, as in a clone of the public repository only.
+set(CALIBRATION_ROOT "${SUBMODULE_ROOT}/calibration-s-d")
+set(CALIBRATION_SOURCE_DIR "${CALIBRATION_ROOT}/src")
+set(GOPTICAL_SOURCE_DIR "${CALIBRATION_ROOT}/goptical")
+if(EXISTS "${CALIBRATION_SOURCE_DIR}/CameraFit.h")
+    set(CALIBRATION_DEFAULT ON)
+else()
+    set(CALIBRATION_DEFAULT OFF)
+endif()
+option(DEFLECTOMETRY_USE_CALIBRATION "Compile the calibration code in the private submodule calibration-s-d"
+       ${CALIBRATION_DEFAULT})
+if(DEFLECTOMETRY_USE_CALIBRATION)
+    if(NOT EXISTS "${CALIBRATION_SOURCE_DIR}/CameraFit.h")
+        message(FATAL_ERROR "calibration-s-d sources not found in ${CALIBRATION_SOURCE_DIR}. Run: "
+                            "git submodule update --init --recursive calibration-s-d, "
+                            "or configure with -DDEFLECTOMETRY_USE_CALIBRATION=OFF")
+    endif()
+    if(NOT EXISTS "${GOPTICAL_SOURCE_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR "goptical sources not found in ${GOPTICAL_SOURCE_DIR}. "
+                            "Run: git submodule update --init --recursive calibration-s-d")
+    endif()
+    message(STATUS "Calibration: on (${CALIBRATION_ROOT})")
+else()
+    message(STATUS "Calibration: off")
 endif()
 
 # yaml-cpp: static library. Its tests and install rules are off anyway when it is not the top-level
@@ -159,13 +182,16 @@ add_subdirectory("${SUBMODULE_ROOT}/yaml-cpp" yaml-cpp EXCLUDE_FROM_ALL) # targe
 add_subdirectory("${SUBMODULE_ROOT}/cpp-logger" cpp-logger EXCLUDE_FROM_ALL) # target cpp-logger::cpp-logger
 find_package(Threads REQUIRED)
 
-# goptical (GPLv3): it defines a shared and a static library and adds its tools, examples and
-# tests unconditionally. EXCLUDE_FROM_ALL builds only what we link, the static library. Its include
-# directory is set with include_directories() for its own tree only, so it is added here.
-set(CMAKE_MESSAGE_LOG_LEVEL NOTICE) # goptical prints its whole source list as one status message
-add_subdirectory("${SUBMODULE_ROOT}/goptical" goptical EXCLUDE_FROM_ALL)
-unset(CMAKE_MESSAGE_LOG_LEVEL)
-target_include_directories(goptical_static SYSTEM INTERFACE "${SUBMODULE_ROOT}/goptical/include")
+# goptical (GPLv3), only with the calibration: it defines a shared and a static library and adds its
+# tools, examples and tests unconditionally. EXCLUDE_FROM_ALL builds only what we link, the static
+# library. Its include directory is set with include_directories() for its own tree only, so it is
+# added here.
+if(DEFLECTOMETRY_USE_CALIBRATION)
+    set(CMAKE_MESSAGE_LOG_LEVEL NOTICE) # goptical prints its whole source list as one status message
+    add_subdirectory("${GOPTICAL_SOURCE_DIR}" goptical EXCLUDE_FROM_ALL)
+    unset(CMAKE_MESSAGE_LOG_LEVEL)
+    target_include_directories(goptical_static SYSTEM INTERFACE "${GOPTICAL_SOURCE_DIR}/include")
+endif()
 
 # G+Smo is a separate CMake project in <build>/gismo, like itom: it forces cache variables such as
 # CMAKE_CONFIGURATION_TYPES and CMAKE_BUILD_TYPE and assumes it is the top-level project. Only the
@@ -233,15 +259,8 @@ add_library(deflectometryCore STATIC
     mathUtil.h
     yamlHelpers.cpp
     yamlHelpers.h
-    "${CALIBRATION_SOURCE_DIR}/CameraFit.h"
-    "${CALIBRATION_SOURCE_DIR}/CameraFit.cpp"
-    "${CALIBRATION_SOURCE_DIR}/DisplayFit.h"
-    "${CALIBRATION_SOURCE_DIR}/DisplayFit.cpp"
-    "${CALIBRATION_SOURCE_DIR}/MirrorZernike.h"
-    "${CALIBRATION_SOURCE_DIR}/PhaseMeasure7.h"
-    "${CALIBRATION_SOURCE_DIR}/PhaseMeasureDual.h"
 )
-target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CALIBRATION_SOURCE_DIR}")
+target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 # Camera.h includes <opencv2/core/mat.hpp>. OpenCV's imported targets carry no include directories
 # (on Debian/Ubuntu the headers are in /usr/include/opencv4), so they are added explicitly.
 target_include_directories(deflectometryCore SYSTEM PUBLIC ${OpenCV_INCLUDE_DIRS})
@@ -251,9 +270,24 @@ target_link_libraries(deflectometryCore PUBLIC
     yaml-cpp::yaml-cpp # yamlHelpers.h, included by mathUtil.h, includes <yaml-cpp/yaml.h>
     ${OpenCV_LIBS}
 )
+# USE_CALIBRATION is PUBLIC: headers may test it, so every translation unit must see the same value.
+if(DEFLECTOMETRY_USE_CALIBRATION)
+    target_sources(deflectometryCore PRIVATE
+        "${CALIBRATION_SOURCE_DIR}/CameraFit.h"
+        "${CALIBRATION_SOURCE_DIR}/CameraFit.cpp"
+        "${CALIBRATION_SOURCE_DIR}/DisplayFit.h"
+        "${CALIBRATION_SOURCE_DIR}/DisplayFit.cpp"
+        "${CALIBRATION_SOURCE_DIR}/MirrorZernike.h"
+        "${CALIBRATION_SOURCE_DIR}/PhaseMeasure7.h"
+        "${CALIBRATION_SOURCE_DIR}/PhaseMeasureDual.h"
+    )
+    target_include_directories(deflectometryCore PUBLIC "${CALIBRATION_SOURCE_DIR}")
+    target_compile_definitions(deflectometryCore PUBLIC USE_CALIBRATION)
+    target_link_libraries(deflectometryCore PUBLIC goptical_static)
+endif()
 
 add_executable(deflectometry
-    main.cpp
+    deflectometryMain.cpp
 )
 add_dependencies(deflectometry itomProject)
 
@@ -280,7 +314,6 @@ target_link_libraries(deflectometry PRIVATE
     ${OpenCV_LIBS}
     Eigen3::Eigen
     gismo::gismo
-    goptical_static
     yaml-cpp::yaml-cpp
     cpp-logger::cpp-logger
     Threads::Threads

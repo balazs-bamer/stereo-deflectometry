@@ -21,9 +21,9 @@ struct PhaseMap {
 
 class PhaseMeasure {
 protected:
-    Camera&  mCamera;
-    Display& mDisplay;
-    std::array<PhaseMap> mPhaseMaps;
+    Camera&                  mCamera;
+    Display&                 mDisplay;
+    std::array<PhaseMap, 2u> mPhaseMaps;
 
 public:
     PhaseMeasure(Camera& aCamera, Display& aDisplay)
