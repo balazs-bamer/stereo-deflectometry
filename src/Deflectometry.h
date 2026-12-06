@@ -7,13 +7,17 @@
 #include "Display.h"
 #include "PhaseMeasure.h"
 
+#include <memory>
+
+
 namespace deflectometry {
 
 class Deflectometry {
 private:
-    Camera  mCamera;
-    Mirror  mMirror;
-    Display mDisplay;
+    std::unique_ptr<Camera>       mCamera;
+    std::unique_ptr<Mirror>       mMirror;
+    std::unique_ptr<Display>      mDisplay;
+    std::unique_ptr<PhaseMeasure> mPhaseMeasure;
 
 public:
     Deflectometry(YAML::Node const& aNode);
