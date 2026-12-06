@@ -2,8 +2,8 @@
 #define DEFLECTOMETRY_TYPES_H
 
 #include "CoordinateTransform.h"
+#include "LinearAlgebra.h"
 
-#include <Eigen/Core>
 #include <array>
 #include <vector>
 #include <unordered_map>

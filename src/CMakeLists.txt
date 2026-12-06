@@ -170,9 +170,10 @@ target_include_directories(goptical_static SYSTEM INTERFACE "${SUBMODULE_ROOT}/g
 # G+Smo is a separate CMake project in <build>/gismo, like itom: it forces cache variables such as
 # CMAKE_CONFIGURATION_TYPES and CMAKE_BUILD_TYPE and assumes it is the top-level project. Only the
 # shared library is built, without examples.
-# G+Smo brings its own Eigen 3.4 in namespace gsEigen, using the same include guards as Eigen 5
-# (EIGEN_MATRIX_H, ...). gismo.h also defines the macro Eigen as gsEigen and never undefines it.
-# So a source file that includes G+Smo headers must not include Eigen 5, nor our headers using it.
+# G+Smo uses our Eigen 5 (GISMO_Eigen=Find with Eigen_DIR). Without these, it would clone Eigen 5.0.0
+# from GitHub into the submodule and build the library against a different Eigen than our code.
+# G+Smo includes Eigen into namespace gsEigen, so our code reaches Eigen only through LinearAlgebra.h,
+# which makes Eigen an alias of gsEigen.
 set(GISMO_SOURCE_DIR "${SUBMODULE_ROOT}/gismo")
 set(GISMO_BUILD_DIR "${CMAKE_BINARY_DIR}/gismo")
 set(GISMO_LIBRARY_FILE "${GISMO_BUILD_DIR}/lib/${CMAKE_SHARED_LIBRARY_PREFIX}gismo${CMAKE_SHARED_LIBRARY_SUFFIX}")
@@ -186,7 +187,9 @@ ExternalProject_Add(gismoProject
         -DGISMO_BUILD_LIB:BOOL=ON
         -DGISMO_BUILD_EXAMPLES:BOOL=OFF
         -DGISMO_BUILD_UNITTESTS:BOOL=OFF
-    BUILD_COMMAND    "${CMAKE_COMMAND}" --build <BINARY_DIR> --target gismo # not gismo_static
+        -DGISMO_Eigen:STRING=Find
+        "-DEigen_DIR:PATH=${EIGEN5_INCLUDE_DIR}"
+    BUILD_COMMAND   "${CMAKE_COMMAND}" --build <BINARY_DIR> --target gismo # not gismo_static
     CONFIGURE_HANDLED_BY_BUILD ON
     BUILD_ALWAYS     ON
     INSTALL_COMMAND  ""
@@ -199,7 +202,8 @@ add_library(gismo::gismo SHARED IMPORTED)
 set_target_properties(gismo::gismo PROPERTIES
     IMPORTED_LOCATION "${GISMO_LIBRARY_FILE}"
     INTERFACE_INCLUDE_DIRECTORIES
-        "${GISMO_SOURCE_DIR}/src;${GISMO_SOURCE_DIR}/external;${GISMO_SOURCE_DIR}/optional;${GISMO_BUILD_DIR}")
+        "${GISMO_SOURCE_DIR}/src;${GISMO_SOURCE_DIR}/external;${GISMO_SOURCE_DIR}/optional;${GISMO_BUILD_DIR}"
+    INTERFACE_LINK_LIBRARIES Eigen3::Eigen) # G+Smo's headers include <Eigen/...>
 add_dependencies(gismo::gismo gismoProject)
 
 
@@ -213,10 +217,13 @@ add_library(deflectometryCore STATIC
     CameraSimulated.h
     CoordinateTransform.h
     CoordinateTransform.cpp
+    Deflectometry.h
+    Deflectometry.cpp
     Display.h
     Display.cpp
     DisplayReal.h
     DisplaySimulated.h
+    LinearAlgebra.h
     Mirror.h
     MirrorThbs.h
     PhaseMeasure.h
@@ -232,7 +239,7 @@ add_library(deflectometryCore STATIC
     "${CALIBRATION_SOURCE_DIR}/DisplayFit.cpp"
     "${CALIBRATION_SOURCE_DIR}/MirrorZernike.h"
     "${CALIBRATION_SOURCE_DIR}/PhaseMeasure7.h"
-    "${CALIBRATION_SOURCE_DIR}/PhaseMeasure2freq.h"
+    "${CALIBRATION_SOURCE_DIR}/PhaseMeasureDual.h"
 )
 target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CALIBRATION_SOURCE_DIR}")
 # Camera.h includes <opencv2/core/mat.hpp>. OpenCV's imported targets carry no include directories
@@ -240,6 +247,7 @@ target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}
 target_include_directories(deflectometryCore SYSTEM PUBLIC ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(deflectometryCore PUBLIC
     Eigen3::Eigen
+    gismo::gismo # LinearAlgebra.h, included by every header using Eigen, includes G+Smo
     yaml-cpp::yaml-cpp # yamlHelpers.h, included by mathUtil.h, includes <yaml-cpp/yaml.h>
     ${OpenCV_LIBS}
 )
@@ -270,7 +278,7 @@ target_link_libraries(deflectometry PRIVATE
     Qt6::Widgets
     Qt6::UiPlugin
     ${OpenCV_LIBS}
-    Eigen3::Eigen # before gismo::gismo: G+Smo's build directory has an Eigen symlink to its gsEigen
+    Eigen3::Eigen
     gismo::gismo
     goptical_static
     yaml-cpp::yaml-cpp
@@ -279,8 +287,9 @@ target_link_libraries(deflectometry PRIVATE
 )
 
 
-# Unit tests in ../test, run with ctest from the build directory. They need neither itom nor G+Smo, so
-# cmake --build <build> --target <test> builds them alone. Same scheme as V4L2: off without GoogleTest.
+# Unit tests in ../test, run with ctest from the build directory. They need G+Smo (through
+# deflectometryCore) but not itom, so cmake --build <build> --target <test> builds G+Smo and them only.
+# Same scheme as V4L2: off without GoogleTest.
 option(DEFLECTOMETRY_BUILD_TESTS "Build the unit tests in ../test, needs GoogleTest" ON)
 if(DEFLECTOMETRY_BUILD_TESTS)
     find_package(GTest)

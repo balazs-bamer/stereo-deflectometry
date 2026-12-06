@@ -1,7 +1,7 @@
 #ifndef MATHUTIL_H
 #define MATHUTIL_H
 
-#include "Eigen/Dense"
+#include "LinearAlgebra.h"
 #include <functional>
 #include <cassert>
 #include <limits>

@@ -8,8 +8,8 @@
 #include "Mirror.h"
 #include "Display.h"
 #include "Types.h"
+#include "LinearAlgebra.h"
 
-#include <Eigen/Core>
 #include <opencv2/core/mat.hpp>
 
 

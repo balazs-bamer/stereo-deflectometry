@@ -1,8 +1,7 @@
 #ifndef DEFLECTOMETRY_COORDINATE_TRANSFORM_H
 #define DEFLECTOMETRY_COORDINATE_TRANSFORM_H
 
-#include <Eigen/Core>
-#include <Eigen/Geometry>
+#include "LinearAlgebra.h"
 #include "yamlHelpers.h"
 
 

@@ -1,11 +1,9 @@
 #ifndef DEFLECTOMETRY_MIRROR_H
 #define DEFLECTOMETRY_MIRROR_H
 
+#include "LinearAlgebra.h"
 #include "Types.h"
 #include "Display.h"
-
-#include <Eigen/Core>
-#include <Eigen/Geometry>
 
 
 namespace deflectometry {
