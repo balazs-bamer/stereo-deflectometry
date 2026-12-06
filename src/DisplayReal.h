@@ -1,14 +1,14 @@
-#ifndef DEFLECTOMETRY_DISPLAYIDEALSIMULATED_H
-#define DEFLECTOMETRY_DISPLAYIDEALSIMULATED_H
+#ifndef DEFLECTOMETRY_DISPLAYREAL_H
+#define DEFLECTOMETRY_DISPLAYREAL_H
 
 #include "Display.h"
 
 
 namespace deflectometry {
 
-class DisplayIdealSimulated : public Display {
+class DisplayReal : public Display {
 public:
-    explicit DisplayIdealSimulated(YAML::Node const& aNode) : Display(aNode) {}
+    explicit DisplayReal(YAML::Node const& aNode) : Display(aNode) {}
 
     Values      getPixels(Rays const& aRaysInWorldSpace) const override;
     Locations2d getLocations(Rays const& aRaysInWorldSpace) const override;
@@ -21,4 +21,4 @@ public:
 
 } // namespace deflectometry
 
-#endif // DEFLECTOMETRY_DISPLAYIDEALSIMULATED_H
+#endif // DEFLECTOMETRY_DISPLAYREAL_H

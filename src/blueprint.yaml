@@ -1,6 +1,6 @@
 # every length is in mm
 camera:
-  type: simulated # will use CameraSimulatedFit during calibration, CameraSimulatedLensConfig during simulation, and CameraAuthentic during simulation.
+  type: simulated # or real
   resolution: [1920, 1080] # width, height
   pixelSize: 0.0005
   directCalibrationViewBand: 0.3  # ratio of upper band of CCD with definitely no view of the mirror.
@@ -14,7 +14,7 @@ camera:
     - {roc: 0, thickness: 12.372318, radius: 1.499288597, material: {type: AbbeVd, n_d: 1.526480, V_d: 51.4000}}
     - {roc: 0.035104369, thickness: 14.642815, radius: 7.996205852, material: {type: AbbeVd, n_d: 1.623770, V_d: 56.8998}}
     - {roc: -0.021187519, thickness: 14.642815, radius: 85.243965130}
-  # for calibrated real or simulated cameras. Must be present for CameraSimulatedFromConfig
+  # Must be present for CameraSimulated or CameraReal during deflectometry.
   calibration:
     date: 2026-12-05T18:49:57+01:00
     vignetting:
@@ -56,7 +56,7 @@ mirror:
     degree: 1
     # length is (d+1)*(d+2)/2, where d is the highest Zernike polynomial order.
     coefficients: [0.000000, 0.000000, 0.000000]
-  thbs:
+  truncatedHierarchicalBsplines:
     radius: 25  # physical aperture, centred on the mirror frame origin. Rays hitting outside it are rejected.
     thbSpline:
       validRadius: 24.5  # only data inside this radius was fitted, the surface is trusted only here
@@ -82,10 +82,10 @@ mirror:
             p99: 0.000145
             max: 0.000355
 display:
-  type: simulated # DisplayIdealSimulated if no calibration data - or real
+  type: simulated # or real.
   resolution: [1920, 1080] # width, height
   pixelSize: 0.5 # in mm
-  # for calibrated real or simulated displays. Must be present for DisplayAuthnticSimulated
+  # Must be present during deflectometry.
   calibration:
     date: 2026-12-05T18:49:57+01:00
     surfaceDeviation:

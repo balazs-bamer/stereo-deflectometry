@@ -140,6 +140,12 @@ if(NOT EXISTS "${SUBMODULE_ROOT}/cpp-logger/cpp-memory-manager/PoolAllocator.h")
     message(FATAL_ERROR "cpp-logger's own submodule cpp-memory-manager is missing. "
                         "Run: git submodule update --init --recursive cpp-logger")
 endif()
+# The calibration code is in the private submodule calibration-s-d, which has no CMakeLists.txt.
+set(CALIBRATION_SOURCE_DIR "${SUBMODULE_ROOT}/calibration-s-d/src")
+if(NOT EXISTS "${CALIBRATION_SOURCE_DIR}/CameraFit.h")
+    message(FATAL_ERROR "calibration-s-d sources not found in ${CALIBRATION_SOURCE_DIR}. "
+                        "Run: git submodule update --init calibration-s-d")
+endif()
 
 # yaml-cpp: static library. Its tests and install rules are off anyway when it is not the top-level
 # project. It requires CMake 3.15, so option() takes these plain variables.
@@ -203,15 +209,16 @@ add_library(deflectometryCore STATIC
     Device.cpp
     Camera.h
     Camera.cpp
-    CameraSimulatedFromConfig.h
+    CameraReal.h
+    CameraSimulated.h
     CoordinateTransform.h
     CoordinateTransform.cpp
     Display.h
     Display.cpp
-    DisplayIdealSimulated.h
+    DisplayReal.h
+    DisplaySimulated.h
     Mirror.h
     MirrorThbs.h
-    MirrorZernike.h
     PhaseMeasure.h
     PhaseMeasure3.h
     Types.h
@@ -219,8 +226,15 @@ add_library(deflectometryCore STATIC
     mathUtil.h
     yamlHelpers.cpp
     yamlHelpers.h
+    "${CALIBRATION_SOURCE_DIR}/CameraFit.h"
+    "${CALIBRATION_SOURCE_DIR}/CameraFit.cpp"
+    "${CALIBRATION_SOURCE_DIR}/DisplayFit.h"
+    "${CALIBRATION_SOURCE_DIR}/DisplayFit.cpp"
+    "${CALIBRATION_SOURCE_DIR}/MirrorZernike.h"
+    "${CALIBRATION_SOURCE_DIR}/PhaseMeasure7.h"
+    "${CALIBRATION_SOURCE_DIR}/PhaseMeasure2freq.h"
 )
-target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CALIBRATION_SOURCE_DIR}")
 # Camera.h includes <opencv2/core/mat.hpp>. OpenCV's imported targets carry no include directories
 # (on Debian/Ubuntu the headers are in /usr/include/opencv4), so they are added explicitly.
 target_include_directories(deflectometryCore SYSTEM PUBLIC ${OpenCV_INCLUDE_DIRS})
