@@ -325,16 +325,20 @@ target_link_libraries(deflectometry PRIVATE
 )
 
 
-# Unit tests in ../test, run with ctest from the build directory. They need G+Smo (through
-# deflectometryCore) but not itom, so cmake --build <build> --target <test> builds G+Smo and them only.
+# Unit tests in ../test and, with the calibration, in calibration-s-d/test. Run them with ctest from the
+# build directory. They need G+Smo (through deflectometryCore) but not itom, so
+# cmake --build <build> --target <test> builds G+Smo and them only.
 # Same scheme as V4L2: off without GoogleTest.
-option(DEFLECTOMETRY_BUILD_TESTS "Build the unit tests in ../test, needs GoogleTest" ON)
+option(DEFLECTOMETRY_BUILD_TESTS "Build the unit tests in ../test and calibration-s-d/test, needs GoogleTest" ON)
 if(DEFLECTOMETRY_BUILD_TESTS)
     find_package(GTest)
     if(GTest_FOUND)
         message(STATUS "Unit tests: on")
         enable_testing()
         add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../test" test)
+        if(DEFLECTOMETRY_USE_CALIBRATION)
+            add_subdirectory("${CALIBRATION_ROOT}/test" calibration-test)
+        endif()
     else()
         message(STATUS "Unit tests: off (GoogleTest not found, install libgtest-dev)")
     endif()

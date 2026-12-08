@@ -28,10 +28,10 @@ void MirrorThbs::readFit(YAML::Node const& aNodeFit) {
     auto const radius      = nodeRadius.as<double>();
     auto const validRadius = nodeValidRadius.as<double>();
     auto const degrees     = nodeDegree.as<std::vector<uint32_t>>();
-    if(!(radius > 0.) || !std::isfinite(radius)) {
+    if(radius <= 0.0 || !std::isfinite(radius)) {
         throw YAML::RepresentationException(nodeRadius.Mark(), "MirrorThbs: fit radius must be positive");
     }
-    else if(!(validRadius > 0.) || validRadius > radius) {
+    else if(validRadius <= 0.0 || validRadius > radius) {
         throw YAML::RepresentationException(nodeValidRadius.Mark(), "MirrorThbs: validRadius must be positive and at most the radius");
     }
     else if(degrees.size() != cDimension || degrees[0] == 0u || degrees[1] == 0u) {
