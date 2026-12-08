@@ -3,7 +3,7 @@
 
 namespace deflectometry {
 
-Display::Display(YAML::Node const& aNode) : Device(aNode) {
+Display::Display(YAML::Node const& aNode, Noise const& aNoise) : Device(aNode), mNoise(aNoise) {
     if(aNode.contains(cYamlKeyCalibration)) {
         auto const nodeCalibration      = aNode[cYamlKeyCalibration];
         auto const nodeSurfaceDeviation = requireKey(nodeCalibration, cYamlKeySurfaceDeviation);

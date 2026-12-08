@@ -12,7 +12,6 @@ namespace deflectometry {
 
 class MirrorThbs final : public Mirror {
 private:
-    static constexpr char  cYamlKeyFit[]          = "fit";
     static constexpr char  cYamlKeyRadius[]       = "radius";
     static constexpr char  cYamlKeyThbSpline[]    = "thbSpline";
     static constexpr char  cYamlKeyValidRadius[]  = "validRadius";
@@ -20,7 +19,8 @@ private:
     static constexpr char  cYamlKeyKnots[]        = "knots";
     static constexpr char  cYamlKeyRefinedBoxes[] = "refinedBoxes";
     static constexpr char  cYamlKeyCoefficients[] = "coefficients";
-    static constexpr short cDimension             = 2;
+    static constexpr char  cYamlKeyFit[]          = "fit";
+    static constexpr short cDimension            = 2;
 
     Cameras mCameras;
     // Physical aperture, centred on the mirror frame origin. Rays hitting outside it are rejected. NaN without fit.
@@ -32,7 +32,7 @@ private:
 
 public:
     // aNode is the mirror node. Its fit node is optional, without it the mirror has no surface until fit().
-    MirrorThbs(YAML::Node const& aNode, Display& aDisplay);
+    MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aDisplay);
 
     bool hasSurface() const { return mSurface.coefs().size() > 0; }
 

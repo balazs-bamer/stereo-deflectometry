@@ -1,8 +1,7 @@
 # every length is in mm
 simulation: 1 # or 0 if real
 noise:
-  on: 0
-  seed: 12345
+  seed: 12345   # if 0, off
 phaseMeasure:
   type: 3 # or 7 or dual
   # only for dual:

@@ -4,6 +4,7 @@
 #include "LinearAlgebra.h"
 #include "Types.h"
 #include "Display.h"
+#include "Noise.h"
 
 
 namespace deflectometry {
@@ -13,10 +14,11 @@ class Camera;
 class Mirror {
 protected:
     CoordinateTransform mTransform2world;
+    Noise const        &mNoise;
     Display            &mDisplay;
 
 public:
-    Mirror(Display &aDisplay) : mDisplay(aDisplay) {}
+    Mirror(Noise const &aNoise, Display &aDisplay) : mNoise(aNoise), mDisplay(aDisplay) {}
     virtual ~Mirror() = default;
 
     Mirror(Mirror&&) = delete;

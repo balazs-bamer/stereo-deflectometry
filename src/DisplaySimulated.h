@@ -8,7 +8,7 @@ namespace deflectometry {
 
 class DisplaySimulated : public Display {
 public:
-    explicit DisplaySimulated(YAML::Node const& aNode) : Display(aNode) {}
+    DisplaySimulated(YAML::Node const& aNode, Noise const& aNoise) : Display(aNode, aNoise) {}
 
     Values      getPixels(Rays const& aRaysInWorldSpace) const override;
     Locations2d getLocations(Rays const& aRaysInWorldSpace) const override;

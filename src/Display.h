@@ -4,6 +4,7 @@
 #include "yamlHelpers.h"
 #include "mathUtil.h"
 #include "Device.h"
+#include "Noise.h"
 #include "Types.h"
 
 #include <opencv2/core/mat.hpp>
@@ -20,12 +21,13 @@ protected:
     static constexpr char cYamlKeyGammaCorrection[]  = "gammaCorrection";
     static constexpr char cYamlKeyLuminanceFalloff[] = "luminanceFalloff";
     
+    Noise const&  mNoise;
     PolynomApprox mSurfaceDeviation;
     PolynomApprox mGammaCorrection;
     PolynomApprox mLuminanceFalloff;
 
 public:
-    Display(YAML::Node const& aNode);
+    Display(YAML::Node const& aNode, Noise const& aNoise);
     virtual ~Display() = default;
 
     Display(Display&&) = delete;

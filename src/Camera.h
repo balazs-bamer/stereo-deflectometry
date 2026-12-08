@@ -7,6 +7,7 @@
 #include "Device.h"
 #include "MirrorThbs.h"
 #include "Display.h"
+#include "Noise.h"
 #include "Types.h"
 #include "LinearAlgebra.h"
 
@@ -36,6 +37,7 @@ protected:
     static constexpr char cYamlKeyMiddle[]              = "middle";
     static constexpr char cYamlKeyLongEdge[]            = "longEdge";
 
+    Noise const&             mNoise;
     Mirror&                  mMirrorRef;
     MirrorThbs&              mMirrorFit;
     Display&                 mDisplay;
@@ -53,7 +55,7 @@ protected:
     std::map<double, double> mSpreadLongEdge;
 
 public:
-    Camera(YAML::Node const& aNode, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay);
+    Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~Camera() = default;
 
     Camera(Camera&&) = delete;
