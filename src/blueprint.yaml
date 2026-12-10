@@ -11,6 +11,7 @@ phaseMeasure:
     - frequency: 11
       phaseShiftCount: 7
 camera:
+  id: 1   # for /dev/video1 or string for /dev/v4l/by-id/usb-<vendor>_<model>_<serial>-video-index0
   resolution: [1920, 1080] # width, height
   pixelSize: 0.0005
   directCalibrationViewBand: 0.3  # ratio of upper band of CCD with definitely no view of the mirror.

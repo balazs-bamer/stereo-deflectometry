@@ -26,7 +26,7 @@ protected:
     std::array<PhaseMap, 2u> mPhaseMaps;
 
 public:
-    PhaseMeasure(Camera& aCamera, Display& aDisplay)
+    PhaseMeasure(YAML::Node const& aNode, Camera& aCamera, Display& aDisplay)
         : mCamera(aCamera), mDisplay(aDisplay) {}
     virtual ~PhaseMeasure() = default;
 

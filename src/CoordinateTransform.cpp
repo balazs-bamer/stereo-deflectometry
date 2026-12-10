@@ -5,8 +5,8 @@
 namespace deflectometry {
 
 CoordinateTransform::CoordinateTransform(YAML::Node const& aNode) {
-    auto const nodeLocation  = requireKey(aNode, cYamlKeyLocation);
-    auto const nodeDirection = requireKey(aNode, cYamlKeyDirection);
+    auto const nodeLocation  = requireKey(aNode, csYamlKeyLocation);
+    auto const nodeDirection = requireKey(aNode, csYamlKeyDirection);
     auto const rawLocation  = nodeLocation.as<std::vector<double>>();
     auto const rawDirection = nodeDirection.as<std::vector<double>>();
 

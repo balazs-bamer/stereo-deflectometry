@@ -10,14 +10,14 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
     , mMirrorFit(aMirrorFit)
     , mDisplay(aDisplay) {
     updateTransform2mirror();  // mTransform2world is still the identity here
-    mDirectCalibrationViewBand = requireKey(aNode, cYamlKeyDcvb).as<double>();
-    if(aNode.contains(cYamlKeyCalibration)) {
-        auto const nodeCalibration         = aNode[cYamlKeyCalibration];
-        mPupilDepth = requireKey(nodeCalibration, cYamlKeyVignetting).as<double>();
-        auto const nodeVignetting          = requireKey(nodeCalibration, cYamlKeyVignetting);
-        auto const nodeVignettingOuter     = requireKey(nodeVignetting, cYamlKeyOuter);
-        auto const nodeVignettingInner     = requireKey(nodeVignetting, cYamlKeyInner);
-        auto const nodeConjugatePointDepth = requireKey(nodeCalibration, cYamlKeyConjugatePointDepth);
+    mDirectCalibrationViewBand = YAML::requireKey(aNode, csYamlKeyDcvb).as<double>();
+    if(aNode.contains(csYamlKeyCalibration)) {
+        auto const nodeCalibration         = aNode[csYamlKeyCalibration];
+        mPupilDepth = YAML::requireKey(nodeCalibration, csYamlKeyVignetting).as<double>();
+        auto const nodeVignetting          = YAML::requireKey(nodeCalibration, csYamlKeyVignetting);
+        auto const nodeVignettingOuter     = YAML::requireKey(nodeVignetting, csYamlKeyOuter);
+        auto const nodeVignettingInner     = YAML::requireKey(nodeVignetting, csYamlKeyInner);
+        auto const nodeConjugatePointDepth = YAML::requireKey(nodeCalibration, csYamlKeyConjugatePointDepth);
         mVignettingOuter     = PolynomApprox(nodeVignettingOuter);
         mVignettingInner     = PolynomApprox(nodeVignettingInner);
         mConjugatePointDepth = PolynomApprox(nodeConjugatePointDepth);
@@ -31,9 +31,9 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
             throw YAML::RepresentationException(nodeConjugatePointDepth.Mark(), "Camera: conjugatePointDepth must have two variables");
         }
         else {} // nothing to do
-        auto const nodeSpread         = requireKey(nodeCalibration, cYamlKeySpread);
-        auto const nodeSpreadMiddle   = requireKey(nodeSpread, cYamlKeyMiddle);
-        auto const nodeSpreadLongEdge = requireKey(nodeSpread, cYamlKeyLongEdge);
+        auto const nodeSpread         = YAML::requireKey(nodeCalibration, csYamlKeySpread);
+        auto const nodeSpreadMiddle   = YAML::requireKey(nodeSpread, csYamlKeyMiddle);
+        auto const nodeSpreadLongEdge = YAML::requireKey(nodeSpread, csYamlKeyLongEdge);
         for(auto const& entry : nodeSpreadMiddle.as<std::map<double, double>>()) {
             mSpreadMiddle[entry.first] = entry.second;
         }

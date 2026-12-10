@@ -4,11 +4,11 @@
 namespace deflectometry {
 
 Display::Display(YAML::Node const& aNode, Noise const& aNoise) : Device(aNode), mNoise(aNoise) {
-    if(aNode.contains(cYamlKeyCalibration)) {
-        auto const nodeCalibration      = aNode[cYamlKeyCalibration];
-        auto const nodeSurfaceDeviation = requireKey(nodeCalibration, cYamlKeySurfaceDeviation);
-        auto const nodeGammaCorrection  = requireKey(nodeCalibration, cYamlKeyGammaCorrection);
-        auto const nodeLuminanceFalloff = requireKey(nodeCalibration, cYamlKeyLuminanceFalloff);
+    if(aNode.contains(csYamlKeyCalibration)) {
+        auto const nodeCalibration      = aNode[csYamlKeyCalibration];
+        auto const nodeSurfaceDeviation = YAML::requireKey(nodeCalibration, csYamlKeySurfaceDeviation);
+        auto const nodeGammaCorrection  = YAML::requireKey(nodeCalibration, csYamlKeyGammaCorrection);
+        auto const nodeLuminanceFalloff = YAML::requireKey(nodeCalibration, csYamlKeyLuminanceFalloff);
         mSurfaceDeviation = PolynomApprox(nodeSurfaceDeviation);
         mGammaCorrection  = PolynomApprox(nodeGammaCorrection);
         mLuminanceFalloff = PolynomApprox(nodeLuminanceFalloff);

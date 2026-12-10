@@ -8,8 +8,8 @@ namespace deflectometry {
 
 class PhaseMeasure3 : public PhaseMeasure {
 public:
-    PhaseMeasure3(Camera& aCamera, Display& aDisplay)
-        : PhaseMeasure(aCamera, aDisplay) {}
+    PhaseMeasure3(YAML::Node const& aNode, Camera& aCamera, Display& aDisplay)
+        : PhaseMeasure(aNode, aCamera, aDisplay) {}
 
     RealCameraInfo getRealCameraInfo() override { return {}; } // TODO
 };

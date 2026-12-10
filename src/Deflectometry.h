@@ -14,30 +14,31 @@ namespace deflectometry {
 
 class Deflectometry final {
 private:
-    static constexpr char cYamlKeySimulation[]      = "simulation";
-    static constexpr char cYamlKeyNoise[]           = "noise";
-    static constexpr char cYamlKeyPhaseMeasure[]    = "phaseMeasure";
-    static constexpr char cYamlKeyType[]            = "type";
-    static constexpr char cPhaseMeasureType3[]      = "3";
-    static constexpr char cPhaseMeasureType7[]      = "7";
-    static constexpr char cPhaseMeasureTypeDual[]   = "dual";
-    static constexpr char cYamlKeyCamera[]          = "camera";
-    static constexpr char cYamlKeyCameraPositions[] = "cameraPositions";
-    static constexpr char cYamlKeyMirrorPosition[]  = "mirrorPosition";
-    static constexpr char cYamlKeyMirror[]          = "mirror";
-    static constexpr char cYamlKeyReference[]       = "reference";
-    static constexpr char cYamlKeyZernike[]         = "zernike";
-    static constexpr char cYamlKeyThbs[]            = "thbSpline";
-    static constexpr char cYamlKeyFit[]             = "fit";
-    static constexpr char cYamlKeyDisplay[]         = "display";
+    static constexpr char csYamlKeySimulation[]      = "simulation";
+    static constexpr char csYamlKeyNoise[]           = "noise";
+    static constexpr char csYamlKeyPhaseMeasure[]    = "phaseMeasure";
+    static constexpr char csYamlKeyType[]            = "type";
+    static constexpr char csPhaseMeasureType3[]      = "3";
+    static constexpr char csPhaseMeasureType7[]      = "7";
+    static constexpr char csPhaseMeasureTypeDual[]   = "dual";
+    static constexpr char csYamlKeyCamera[]          = "camera";
+    static constexpr char csYamlKeyCameraPositions[] = "cameraPositions";
+    static constexpr char csYamlKeyMirrorPosition[]  = "mirrorPosition";
+    static constexpr char csYamlKeyMirror[]          = "mirror";
+    static constexpr char csYamlKeyReference[]       = "reference";
+    static constexpr char csYamlKeyZernike[]         = "zernike";
+    static constexpr char csYamlKeyThbs[]            = "thbSpline";
+    static constexpr char csYamlKeyFit[]             = "fit";
+    static constexpr char csYamlKeyDisplay[]         = "display";
 
     std::unique_ptr<Noise>                  mNoise;
     std::unique_ptr<Display>                mDisplay;
     std::unique_ptr<PhaseMeasure>           mPhaseMeasure;
     std::unique_ptr<Mirror>                 mMirrorRef;
     std::unique_ptr<MirrorThbs>             mMirrorFit;
-    std::array<std::unique_ptr<Camera>, 2u> mCameras;
+    std::unique_ptr<Camera>                 mCamera;
     bool                                    mSimulation;
+    CameraPositions                         mCameraPositions;
 
 public:
     Deflectometry(YAML::Node const& aNode);

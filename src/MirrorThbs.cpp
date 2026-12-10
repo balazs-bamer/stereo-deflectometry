@@ -8,8 +8,8 @@
 namespace deflectometry {
 
 MirrorThbs::MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aDisplay) : Mirror(aNoise, aDisplay) {
-    if(aNode.contains(cYamlKeyFit)) {
-        readFit(aNode[cYamlKeyFit]);
+    if(aNode.contains(csYamlKeyFit)) {
+        readFit(aNode[csYamlKeyFit]);
     }
     else {} // nothing to do
 }
@@ -17,18 +17,18 @@ MirrorThbs::MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aD
 // The spline is rebuilt the way it was made: knot vectors, tensor B-spline basis, THB basis, refinement with
 // all the boxes, then the coefficients, which are in G+Smo's basis order of exactly this basis.
 void MirrorThbs::readFit(YAML::Node const& aNode) {
-    auto const nodeRadius = requireKey(aNode, cYamlKeyRadius);
+    auto const nodeRadius = YAML::requireKey(aNode, csYamlKeyRadius);
     mRadius = nodeRadius.as<double>();
     if(mRadius <= 0.0 || !std::isfinite(mRadius)) {
         throw YAML::RepresentationException(nodeRadius.Mark(), "MirrorThbs: fit radius must be positive");
     }
-    auto const nodeThbSpline    = aNode[cYamlKeyThbSpline];
+    auto const nodeThbSpline    = aNode[csYamlKeyThbSpline];
     if(nodeThbSpline) {
-        auto const nodeValidRadius  = requireKey(nodeThbSpline, cYamlKeyValidRadius);
-        auto const nodeDegree       = requireKey(nodeThbSpline, cYamlKeyDegree);
-        auto const nodeKnots        = requireKey(nodeThbSpline, cYamlKeyKnots);
-        auto const nodeBoxes        = requireKey(nodeThbSpline, cYamlKeyRefinedBoxes);
-        auto const nodeCoefficients = requireKey(nodeThbSpline, cYamlKeyCoefficients);
+        auto const nodeValidRadius  = YAML::requireKey(nodeThbSpline, csYamlKeyValidRadius);
+        auto const nodeDegree       = YAML::requireKey(nodeThbSpline, csYamlKeyDegree);
+        auto const nodeKnots        = YAML::requireKey(nodeThbSpline, csYamlKeyKnots);
+        auto const nodeBoxes        = YAML::requireKey(nodeThbSpline, csYamlKeyRefinedBoxes);
+        auto const nodeCoefficients = YAML::requireKey(nodeThbSpline, csYamlKeyCoefficients);
 
         auto const validRadius = nodeValidRadius.as<double>();
         auto const degrees     = nodeDegree.as<std::vector<uint32_t>>();

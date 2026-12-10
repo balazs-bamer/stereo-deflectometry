@@ -82,10 +82,10 @@ PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u) {
     throw YAML::RepresentationException(aNode.Mark(), "PolynomApprox: a map is expected");
   }
   else {
-    auto const degrees      = requireKey(aNode, "degrees");
-    auto const xMins        = requireKey(aNode, "xMins");
-    auto const spans        = requireKey(aNode, "spanOriginals");
-    auto const coefficients = requireKey(aNode, "coefficients");
+    auto const degrees      = YAML::requireKey(aNode, "degrees");
+    auto const xMins        = YAML::requireKey(aNode, "xMins");
+    auto const spans        = YAML::requireKey(aNode, "spanOriginals");
+    auto const coefficients = YAML::requireKey(aNode, "coefficients");
     mDegrees       = degrees.as<std::vector<uint32_t>>();
     mXmins         = xMins.as<std::vector<double>>();
     mSpanOriginals = spans.as<std::vector<double>>();

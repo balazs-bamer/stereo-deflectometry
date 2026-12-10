@@ -9,8 +9,8 @@ namespace deflectometry {
 
 class CoordinateTransform final {
 private:
-    static constexpr char cYamlKeyLocation[]  = "location";
-    static constexpr char cYamlKeyDirection[] = "direction";
+    static constexpr char csYamlKeyLocation[]  = "location";
+    static constexpr char csYamlKeyDirection[] = "direction";
 
     // camera coordinates → display coordinates
     // mForward.translation() is for example the camera's origin in world coordinates.

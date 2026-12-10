@@ -18,46 +18,28 @@
 namespace deflectometry {
 
 Deflectometry::Deflectometry(YAML::Node const& aNode) {
-    bool const simulation = requireKey(aNode, cYamlKeySimulation).as<bool>();
+    mSimulation = YAML::requireKey(aNode, csYamlKeySimulation).as<bool>();
 
-    auto const nodeNoise = requireKey(aNode, cYamlKeyNoise);
+    auto const nodeNoise = YAML::requireKey(aNode, csYamlKeyNoise);
     mNoise = std::make_unique<Noise>(nodeNoise);
 
-    auto const nodeDisplay = requireKey(aNode, cYamlKeyDisplay);
-    if(simulation) {
+    auto const nodeDisplay = YAML::requireKey(aNode, csYamlKeyDisplay);
+    if(mSimulation) {
         mDisplay = std::make_unique<DisplaySimulated>(nodeDisplay, *mNoise);
     } 
     else {
         mDisplay = std::make_unique<DisplayReal>(nodeDisplay, *mNoise);
     }
 
-    auto const nodePhaseMeasure = requireKey(aNode, cYamlKeyPhaseMeasure);
-    auto const nodePhaseMeasureType = requireKey(nodePhaseMeasure, cYamlKeyType);
-    auto const phaseMeasureType = nodePhaseMeasureType.as<std::string>();
-    if(phaseMeasureType == cPhaseMeasureType3) {
-        mPhaseMeasure = std::make_unique<PhaseMeasure3>(nodePhaseMeasure, *mNoise, *mDisplay);
-    }
-#ifdef USE_CALIBRATION
-    else if(phaseMeasureType == cPhaseMeasureType7) {
-        mPhaseMeasure = std::make_unique<PhaseMeasure7>(nodePhaseMeasure, *mNoise, *mDisplay);
-    }
-    else if(phaseMeasureType == cPhaseMeasureTypeDual) {
-        mPhaseMeasure = std::make_unique<PhaseMeasureDual>(nodePhaseMeasure, *mNoise, *mDisplay);
-    }
-#endif
-    else {
-        throw YAML::RepresentationException(nodePhaseMeasureType.Mark(), "Invalid phaseMeasure type.");
-    }
-
-    auto const nodeMirror = requireKey(aNode, cYamlKeyPhaseMeasure);
-    if(simulation) {
-        auto const nodeReference = requireKey(aNode, cYamlKeyReference);
+    auto const nodeMirror = YAML::requireKey(aNode, csYamlKeyMirror);
+    if(mSimulation) {
+        auto const nodeReference = YAML::requireKey(nodeMirror, csYamlKeyReference);
         YAML::Node nodeInside;
-        if(nodeInside = nodeReference[cYamlKeyThbs]) {
+        if(nodeInside = nodeReference[csYamlKeyThbs]) {
             mMirrorRef = std::make_unique<MirrorThbs>(nodeInside, *mNoise, *mDisplay);
         }
 #ifdef USE_CALIBRATION
-        else if(nodeInside = nodeReference[cYamlKeyZernike]) {
+        else if(nodeInside = nodeReference[csYamlKeyZernike]) {
             mMirrorRef = std::make_unique<MirrorZernike>(nodeInside, *mNoise, *mDisplay);
         }
 #endif        
@@ -66,26 +48,70 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
         }
     }
     else {} // nothing to do
-    auto const nodeFit = requireKey(aNode, cYamlKeyFit);
-    if(nodeFit[cYamlKeyThbs]) {
+    auto const nodeFit = YAML::requireKey(nodeMirror, csYamlKeyFit);
+    if(nodeFit.contains(csYamlKeyThbs)) {
         throw YAML::RepresentationException(nodeFit.Mark(), "THB definition is not allowed for the mirror to be measured.");
     }
     else {
-        mMirrorFit = std::make_unique<MirrorThbs>(nodePhaseMeasure, *mNoise, *mDisplay);
+        mMirrorFit = std::make_unique<MirrorThbs>(nodeMirror, *mNoise, *mDisplay);
     }
 
-    std::array<std::unique_ptr<Camera>, 2u> mCameras;
-    auto const nodeCamera = requireKey(aNode, cYamlKeyCamera);
-    for(auto& camera : mCameras) {
-        if(simulation) {
-            camera = std::make_unique<CameraSimulated>(nodeCamera, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
-        } 
-        else {
+    auto const nodeCamera = YAML::requireKey(aNode, csYamlKeyCamera);
+    if(mSimulation) {
+        mCamera = std::make_unique<CameraSimulated>(nodeCamera, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
+    } 
+    else {
+        mCamera = std::make_unique<CameraReal>(nodeCamera, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
+    }
+    mMirrorFit->setCamera(mCamera.get());
+    
+    auto const nodePhaseMeasure = YAML::requireKey(aNode, csYamlKeyPhaseMeasure);
+    auto const nodePhaseMeasureType = YAML::requireKey(nodePhaseMeasure, csYamlKeyType);
+    auto const phaseMeasureType = nodePhaseMeasureType.as<std::string>();
+    if(phaseMeasureType == csPhaseMeasureType3) {
+        mPhaseMeasure = std::make_unique<PhaseMeasure3>(nodePhaseMeasure, *mCamera, *mDisplay);
+    }
+#ifdef USE_CALIBRATION
+    else if(phaseMeasureType == csPhaseMeasureType7) {
+        mPhaseMeasure = std::make_unique<PhaseMeasure7>(nodePhaseMeasure, *mCamera, *mDisplay);
+    }
+    else if(phaseMeasureType == csPhaseMeasureTypeDual) {
+        mPhaseMeasure = std::make_unique<PhaseMeasureDual>(nodePhaseMeasure, *mCamera, *mDisplay);
+    }
+#endif
+    else {
+        throw YAML::RepresentationException(nodePhaseMeasureType.Mark(), "Invalid phaseMeasure type.");
+    }
 
+    YAML::Node nodePos;
+    if(nodePos = aNode[csYamlKeyCameraPositions]) {
+        if(mSimulation) {
+            if(!nodePos.IsSequence() || nodePos.size() != gsCameraPositionCount) {
+                throw YAML::RepresentationException(nodePos.Mark(), "Invalid camera positions.");
+            }
+            else {} // nothing to do
+            for(uint32_t i = 0u; i < gsCameraPositionCount; ++i) {
+                mCameraPositions[i] = CoordinateTransform(nodePos[i]);
+            }
+            mMirrorFit->setCameraPositions(mCameraPositions);
+        }
+        else {
+            throw YAML::RepresentationException(nodePos.Mark(), "Camera position can't be set for real measurement.");
         }
     }
-// TODO    static constexpr char cYamlKeyCameraPositions[] = "cameraPositions";
-// TODO    static constexpr char cYamlKeyMirrorPosition[]  = "mirrorPosition";
-};
+    else {} // nothing to do
+
+    nodePos = YAML::requireKey(aNode, csYamlKeyMirrorPosition);
+    CoordinateTransform mirrorPosition(nodePos);
+    mMirrorFit->setTransform2world(mirrorPosition);
+    if(mMirrorRef) {
+        mMirrorRef->setTransform2world(mirrorPosition);
+    }
+    else {} // nothing to do
+}
+
+void Deflectometry::run() {
+    // TODO obtain camera positions for real run and set them to mCameraPositions, mMirrorFit
+}
 
 }

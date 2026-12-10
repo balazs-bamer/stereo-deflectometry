@@ -10,9 +10,9 @@ namespace deflectometry {
 
 class Device {
 protected:
-    static constexpr char cYamlKeyPixelSize[]        = "pixelSize";
-    static constexpr char cYamlKeyResolution[]       = "resolution";
-    static constexpr char cYamlKeyCalibration[]      = "calibration";
+    static constexpr char csYamlKeyPixelSize[]        = "pixelSize";
+    static constexpr char csYamlKeyResolution[]       = "resolution";
+    static constexpr char csYamlKeyCalibration[]      = "calibration";
 
     uint32_t mWidth;
     uint32_t mHeight;

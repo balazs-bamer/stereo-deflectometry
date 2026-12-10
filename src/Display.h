@@ -17,9 +17,9 @@ namespace deflectometry {
 // The origin is at the centre of the top-left pixel. This is a right-handed frame (x × y = z).
 class Display : public Device {
 protected:
-    static constexpr char cYamlKeySurfaceDeviation[] = "surfaceDeviation";
-    static constexpr char cYamlKeyGammaCorrection[]  = "gammaCorrection";
-    static constexpr char cYamlKeyLuminanceFalloff[] = "luminanceFalloff";
+    static constexpr char csYamlKeySurfaceDeviation[] = "surfaceDeviation";
+    static constexpr char csYamlKeyGammaCorrection[]  = "gammaCorrection";
+    static constexpr char csYamlKeyLuminanceFalloff[] = "luminanceFalloff";
     
     Noise const&  mNoise;
     PolynomApprox mSurfaceDeviation;

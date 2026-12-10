@@ -28,14 +28,14 @@ namespace deflectometry {
 // or the driver's own flip controls can change the above behaviour.
 class Camera : public Device {
 protected:
-    static constexpr char cYamlKeyDcvb[]                = "directCalibrationViewBand";
-    static constexpr char cYamlKeyVignetting[]          = "vignetting";
-    static constexpr char cYamlKeyOuter[]               = "outer";
-    static constexpr char cYamlKeyInner[]               = "inner";
-    static constexpr char cYamlKeyConjugatePointDepth[] = "conjugatePointDepth";
-    static constexpr char cYamlKeySpread[]              = "spread";
-    static constexpr char cYamlKeyMiddle[]              = "middle";
-    static constexpr char cYamlKeyLongEdge[]            = "longEdge";
+    static constexpr char csYamlKeyDcvb[]                = "directCalibrationViewBand";
+    static constexpr char csYamlKeyVignetting[]          = "vignetting";
+    static constexpr char csYamlKeyOuter[]               = "outer";
+    static constexpr char csYamlKeyInner[]               = "inner";
+    static constexpr char csYamlKeyConjugatePointDepth[] = "conjugatePointDepth";
+    static constexpr char csYamlKeySpread[]              = "spread";
+    static constexpr char csYamlKeyMiddle[]              = "middle";
+    static constexpr char csYamlKeyLongEdge[]            = "longEdge";
 
     Noise const&             mNoise;
     Mirror&                  mMirrorRef;
