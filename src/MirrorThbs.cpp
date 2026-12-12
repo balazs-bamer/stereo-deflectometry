@@ -1,11 +1,95 @@
 #include "MirrorThbs.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 
 namespace deflectometry {
+
+namespace {
+
+// The refinement as [level, lowerX, lowerY, upperX, upperY] boxes, as readFit() reads them: for each level from 1 up,
+// the region refined to at least that level, as rectangles of that level's elements, merged along x, then along y.
+// A leaf of G+Smo's refinement tree is aligned to the grid of its own level, so an element of a level lies either in
+// one coarser leaf or entirely in leaves of that level or finer. The region is therefore made of whole elements, and
+// a finer leaf that covers only part of an element still marks all of it. The boxes depend only on the level of each
+// element, not on how G+Smo split its tree, which differs between a basis and the one rebuilt from its boxes.
+std::vector<std::array<index_t, 5>> getRefinedBoxes(gismo::gsTHBSplineBasis<2, real_t> const& aBasis) {
+    std::vector<std::array<index_t, 5>> result;
+    auto const& tree     = aBasis.tree();
+    int         maxLevel = 0;
+    for(auto leaf = tree.beginLeafIterator(); leaf.good(); leaf.next()) {
+        // The corners come in the leaf's own level, by shifting them down from the finest level.
+        if(!leaf.isAligned()) {
+            throw std::logic_error("MirrorThbs: a refined leaf is not aligned to the grid of its level");
+        }
+        else {} // nothing to do
+        maxLevel = std::max(maxLevel, leaf.level());
+    }
+    for(int level = 1; level <= maxLevel; ++level) {
+        index_t const     countX = static_cast<index_t>(aBasis.tensorLevel(0).knots(0).numElements()) << level;
+        index_t const     countY = static_cast<index_t>(aBasis.tensorLevel(0).knots(1).numElements()) << level;
+        std::vector<char> marked(static_cast<size_t>(countX) * countY, 0);  // 1: refined to this level, 2: in a box
+        auto              at     = [&marked, countX](index_t const aX, index_t const aY) -> char& {
+            return marked[static_cast<size_t>(aY) * countX + aX];
+        };
+        for(auto leaf = tree.beginLeafIterator(); leaf.good(); leaf.next()) {
+            if(leaf.level() >= level) {
+                int const     shift  = leaf.level() - level;
+                index_t const round  = (index_t{1} << shift) - 1;  // the upper corner rounds up
+                auto const    lower  = leaf.lowerCorner();
+                auto const    upper  = leaf.upperCorner();
+                for(index_t y = lower[1] >> shift; y < (upper[1] + round) >> shift; ++y) {
+                    for(index_t x = lower[0] >> shift; x < (upper[0] + round) >> shift; ++x) {
+                        at(x, y) = 1;
+                    }
+                }
+            }
+            else {} // nothing to do
+        }
+        for(index_t y = 0; y < countY; ++y) {
+            index_t x = 0;
+            while(x < countX) {
+                if(at(x, y) == 1) {
+                    index_t xEnd = x;
+                    while(xEnd < countX && at(xEnd, y) == 1) {
+                        ++xEnd;
+                    }
+                    auto rowIsFree = [&at, x, xEnd](index_t const aY) {
+                        for(index_t i = x; i < xEnd; ++i) {
+                            if(at(i, aY) != 1) {
+                                return false;
+                            }
+                            else {} // nothing to do
+                        }
+                        return true;
+                    };
+                    index_t yEnd = y + 1;
+                    while(yEnd < countY && rowIsFree(yEnd)) {
+                        ++yEnd;
+                    }
+                    for(index_t j = y; j < yEnd; ++j) {
+                        for(index_t i = x; i < xEnd; ++i) {
+                            at(i, j) = 2;
+                        }
+                    }
+                    result.push_back({level, x, y, xEnd, yEnd});
+                    x = xEnd;
+                }
+                else {
+                    ++x;
+                }
+            }
+        }
+    }
+    return result;
+}
+
+} // namespace
 
 MirrorThbs::MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aDisplay) : Mirror(aNoise, aDisplay) {
     if(aNode.contains(csYamlKeyFit)) {
@@ -121,6 +205,52 @@ void MirrorThbs::readFit(YAML::Node const& aNode) {
 
         mValidRadius = validRadius;
         mSurface     = gismo::gsTHBSpline<cDimension, real_t>(basis, coefs);
+    }
+    else {} // nothing to do
+}
+
+void MirrorThbs::exportEntries(YAML::Emitter& aEmitter) const {
+    if(std::isfinite(mRadius)) {  // the fit node was read
+        aEmitter << YAML::Key << csYamlKeyFit << YAML::Value << YAML::BeginMap
+                 << YAML::Key << csYamlKeyRadius << YAML::Value << YAML::exactPrecision() << mRadius;
+        if(hasSurface()) {
+            auto const& basis       = mSurface.basis();
+            auto const& tensorBasis = basis.tensorLevel(0);
+            aEmitter << YAML::Key << csYamlKeyThbSpline << YAML::Value << YAML::BeginMap
+                     << YAML::Key << csYamlKeyValidRadius << YAML::Value << YAML::exactPrecision() << mValidRadius
+                     << YAML::Key << csYamlKeyDegree << YAML::Value << YAML::Flow << YAML::BeginSeq;
+            for(short i = 0; i < cDimension; ++i) {
+                aEmitter << tensorBasis.degree(i);
+            }
+            aEmitter << YAML::EndSeq
+                     << YAML::Key << csYamlKeyKnots << YAML::Value << YAML::BeginSeq;
+            for(short i = 0; i < cDimension; ++i) {
+                aEmitter << YAML::Flow << YAML::exactPrecision() << YAML::BeginSeq;
+                for(auto const knot : tensorBasis.knots(i)) {  // repeated according to multiplicity, as read
+                    aEmitter << knot;
+                }
+                aEmitter << YAML::EndSeq;
+            }
+            aEmitter << YAML::EndSeq
+                     << YAML::Key << csYamlKeyRefinedBoxes << YAML::Value << YAML::BeginSeq;
+            for(auto const& box : getRefinedBoxes(basis)) {
+                aEmitter << YAML::Flow << YAML::BeginSeq;
+                for(auto const value : box) {
+                    aEmitter << value;
+                }
+                aEmitter << YAML::EndSeq;
+            }
+            aEmitter << YAML::EndSeq
+                     << YAML::Key << csYamlKeyCoefficients << YAML::Value << YAML::Flow << YAML::exactPrecision()
+                     << YAML::BeginSeq;
+            for(index_t i = 0; i < mSurface.coefs().rows(); ++i) {
+                aEmitter << mSurface.coefs()(i, 0);
+            }
+            aEmitter << YAML::EndSeq
+                     << YAML::EndMap;
+        }
+        else {} // nothing to do
+        aEmitter << YAML::EndMap;
     }
     else {} // nothing to do
 }

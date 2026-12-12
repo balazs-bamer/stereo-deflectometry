@@ -65,7 +65,7 @@ mirrorPosition:
 # 
 mirror:
   reference:
-    # or truncatedHierarchicalBsplines: with the contents of fit
+    # or thbSpline: with the contents of fit
     zernike:
       radius: 100  # normalization radius, rho = r / radius
       degree: 1  # highest radial order n, at most 20

@@ -21,6 +21,11 @@ public:
 
     uint32_t getSeed() const { return mSeed; }
 
+    // Writes what the constructor reads, as one YAML map at the emitter's current position.
+    void exportTo(YAML::Emitter& aEmitter) const {
+        aEmitter << YAML::BeginMap << YAML::Key << csYamlKeySeed << YAML::Value << mSeed << YAML::EndMap;
+    }
+
     ~Noise() = default;
 };
 

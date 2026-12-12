@@ -46,6 +46,12 @@ public:
     Values      reflectLight(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
     Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
 
+    // Writes the fit node, if the constructor read one: the radius, and the spline if there is one, as the knots and
+    // degrees of level 0, the refined boxes and the coefficients. The boxes rebuild the same basis with the same
+    // coefficient order, but they are not necessarily the boxes read: for each level from 1 up, they cover the
+    // region refined to at least that level, merged into rectangles. So a spline is always written the same way.
+    void exportEntries(YAML::Emitter& aEmitter) const override;
+
     // Calls getEstimatedPixelLocations for both cameras in each Gauss-Newton step
     // This is also the place for the stereo depth search in rough-algorithm-plan
     // Returns σ²(JᵀJ)⁻¹

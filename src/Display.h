@@ -35,6 +35,8 @@ public:
     void operator=(Display&&) = delete;
     void operator=(const Display&) = delete;
 
+    void exportEntries(YAML::Emitter& aEmitter) const override;
+
     virtual Values      getPixels(Rays const& aRaysInWorldSpace) const = 0;
     virtual Locations2d getLocations(Rays const& aRaysInWorldSpace) const = 0;
 

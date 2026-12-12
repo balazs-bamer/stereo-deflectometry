@@ -29,6 +29,7 @@ namespace deflectometry {
 class Camera : public Device {
 protected:
     static constexpr char csYamlKeyDcvb[]                = "directCalibrationViewBand";
+    static constexpr char csYamlKeyPupilDepth[]          = "pupilDepth";
     static constexpr char csYamlKeyVignetting[]          = "vignetting";
     static constexpr char csYamlKeyOuter[]               = "outer";
     static constexpr char csYamlKeyInner[]               = "inner";
@@ -62,6 +63,8 @@ public:
     Camera(const Camera&) = delete;
     void operator=(Camera&&) = delete;
     void operator=(const Camera&) = delete;
+
+    void exportEntries(YAML::Emitter& aEmitter) const override;
 
     void setTransform2world(CoordinateTransform const& aTransform) {
         mTransform2world = aTransform;

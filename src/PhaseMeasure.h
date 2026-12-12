@@ -39,6 +39,10 @@ public:
     // and full PSCP results.
     // Calls Camera::capture() and Display::renderFringes() internally.
     virtual RealCameraInfo getRealCameraInfo() = 0;
+
+    // Writes what the constructor of the subclass reads from the phaseMeasure node, as keys and values into the
+    // map open at the emitter. The type key is Deflectometry's. Nothing for the subclasses that read nothing.
+    virtual void exportEntries(YAML::Emitter& aEmitter) const {}
 };
 
 } // namespace deflectometry

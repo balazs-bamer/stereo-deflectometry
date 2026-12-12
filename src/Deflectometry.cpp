@@ -14,6 +14,8 @@
 
 #include "yamlHelpers.h"
 
+#include <stdexcept>
+
 
 namespace deflectometry {
 
@@ -95,6 +97,7 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
                 mCameraPositions[i] = CoordinateTransform(nodePos[i]);
             }
             mMirrorFit->setCameraPositions(mCameraPositions);
+            mHasCameraPositions = true;
         }
         else {
             throw YAML::RepresentationException(nodePos.Mark(), "Camera position can't be set for real measurement.");
@@ -108,6 +111,75 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
         mMirrorRef->setTransform2world(mirrorPosition);
     }
     else {} // nothing to do
+}
+
+void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
+    // The constructor chooses these classes by keys, here the keys come back from the classes.
+    char const* phaseMeasureType = nullptr;
+    if(dynamic_cast<PhaseMeasure3 const*>(mPhaseMeasure.get()) != nullptr) {
+        phaseMeasureType = csPhaseMeasureType3;
+    }
+#ifdef USE_CALIBRATION
+    else if(dynamic_cast<PhaseMeasure7 const*>(mPhaseMeasure.get()) != nullptr) {
+        phaseMeasureType = csPhaseMeasureType7;
+    }
+    else if(dynamic_cast<PhaseMeasureDual const*>(mPhaseMeasure.get()) != nullptr) {
+        phaseMeasureType = csPhaseMeasureTypeDual;
+    }
+#endif
+    else {
+        throw std::logic_error("Deflectometry: no phaseMeasure type for this phase measurement class");
+    }
+    char const* referenceType = nullptr;
+    if(!mMirrorRef) {
+        // nothing to do, only simulation has a reference mirror
+    }
+    else if(dynamic_cast<MirrorThbs const*>(mMirrorRef.get()) != nullptr) {
+        referenceType = csYamlKeyThbs;
+    }
+#ifdef USE_CALIBRATION
+    else if(dynamic_cast<MirrorZernike const*>(mMirrorRef.get()) != nullptr) {
+        referenceType = csYamlKeyZernike;
+    }
+#endif
+    else {
+        throw std::logic_error("Deflectometry: no reference key for this mirror class");
+    }
+
+    aEmitter << YAML::BeginMap
+             << YAML::Key << csYamlKeySimulation << YAML::Value << mSimulation
+             << YAML::Key << csYamlKeyNoise << YAML::Value;
+    mNoise->exportTo(aEmitter);
+    aEmitter << YAML::Key << csYamlKeyPhaseMeasure << YAML::Value << YAML::BeginMap
+             << YAML::Key << csYamlKeyType << YAML::Value << phaseMeasureType;
+    mPhaseMeasure->exportEntries(aEmitter);
+    aEmitter << YAML::EndMap
+             << YAML::Key << csYamlKeyCamera << YAML::Value;
+    mCamera->exportTo(aEmitter);
+    if(mHasCameraPositions) {
+        aEmitter << YAML::Key << csYamlKeyCameraPositions << YAML::Value << YAML::BeginSeq;
+        for(auto const& position : mCameraPositions) {
+            position.exportTo(aEmitter);
+        }
+        aEmitter << YAML::EndSeq;
+    }
+    else {} // nothing to do
+    aEmitter << YAML::Key << csYamlKeyMirrorPosition << YAML::Value;
+    mMirrorFit->getTransform2world().exportTo(aEmitter);
+    // The mirror node holds the reference mirror and the fit of the measured one, which reads its key from there.
+    aEmitter << YAML::Key << csYamlKeyMirror << YAML::Value << YAML::BeginMap;
+    if(mMirrorRef) {
+        aEmitter << YAML::Key << csYamlKeyReference << YAML::Value << YAML::BeginMap
+                 << YAML::Key << referenceType << YAML::Value;
+        mMirrorRef->exportTo(aEmitter);
+        aEmitter << YAML::EndMap;
+    }
+    else {} // nothing to do
+    mMirrorFit->exportEntries(aEmitter);
+    aEmitter << YAML::EndMap
+             << YAML::Key << csYamlKeyDisplay << YAML::Value;
+    mDisplay->exportTo(aEmitter);
+    aEmitter << YAML::EndMap;
 }
 
 void Deflectometry::run() {

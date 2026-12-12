@@ -40,9 +40,16 @@ private:
     bool                                    mSimulation;
     // Only used in initial version of simulation. Later even simulation will rely on estimated values.
     CameraPositions                         mCameraPositions;
+    bool                                    mHasCameraPositions = false;  // read, so they are written back
 
 public:
     Deflectometry(YAML::Node const& aNode);
+
+    // Writes what the constructor reads, as one YAML map at the emitter's current position, normally the document
+    // root. Keys the constructor doesn't read, such as the calibration dates, are not written. Throws
+    // std::logic_error for a phase measurement or reference mirror class the constructor can't make. Check
+    // aEmitter.good() when the document is complete.
+    void exportTo(YAML::Emitter& aEmitter) const;
 
     void run();
 };

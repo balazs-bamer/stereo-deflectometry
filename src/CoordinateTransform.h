@@ -37,6 +37,10 @@ public:
     Eigen::Vector3d getBackwardOpticalAxis() const { return mBackward.linear().col(2); }
     Eigen::Isometry3d getForward() const { return mForward; }
     Eigen::Isometry3d getBackward() const { return mBackward; }
+
+    // Writes what the YAML constructor reads, location and viewing direction, as one YAML map at the emitter's
+    // current position. The constructor takes no roll about the optical axis yet, so a roll is lost.
+    void exportTo(YAML::Emitter& aEmitter) const;
 };
 
 } // namespace deflectometry

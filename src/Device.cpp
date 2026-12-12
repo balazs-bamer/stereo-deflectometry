@@ -17,4 +17,15 @@ Device::Device(YAML::Node const& aNode)
     mPixelSize = YAML::requireKey(aNode, csYamlKeyPixelSize).as<double>();
 }
 
+void Device::exportTo(YAML::Emitter& aEmitter) const {
+    aEmitter << YAML::BeginMap;
+    exportEntries(aEmitter);
+    aEmitter << YAML::EndMap;
+}
+
+void Device::exportEntries(YAML::Emitter& aEmitter) const {
+    aEmitter << YAML::Key << csYamlKeyResolution << YAML::Value << YAML::Flow << std::vector<uint32_t>{mWidth, mHeight}
+             << YAML::Key << csYamlKeyPixelSize  << YAML::Value << YAML::exactPrecision() << mPixelSize;
+}
+
 }

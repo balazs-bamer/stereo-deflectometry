@@ -33,6 +33,11 @@ public:
     double   getPixelSize() const { return mPixelSize; }
     bool     isCalibrated() const { return mCalibrated; }
 
+    // Write what the constructors read. exportTo() writes one YAML map at the emitter's current position,
+    // exportEntries() only the keys and values, into the map open there. A subclass adds its own keys in
+    // exportEntries(), after those of its base class.
+    void         exportTo(YAML::Emitter& aEmitter) const;
+    virtual void exportEntries(YAML::Emitter& aEmitter) const;
 };
 
 } // namespace deflectometry

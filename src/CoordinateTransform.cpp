@@ -41,4 +41,15 @@ CoordinateTransform::CoordinateTransform(YAML::Node const& aNode) {
     mBackward = mForward.inverse();
 }
 
+void CoordinateTransform::exportTo(YAML::Emitter& aEmitter) const {
+    Eigen::Vector3d const location  = getForwardLocation();
+    Eigen::Vector3d const direction = getForwardOpticalAxis();
+    aEmitter << YAML::BeginMap
+             << YAML::Key << csYamlKeyLocation  << YAML::Value << YAML::Flow << YAML::exactPrecision()
+             << std::vector<double>{location.x(), location.y(), location.z()}
+             << YAML::Key << csYamlKeyDirection << YAML::Value << YAML::Flow << YAML::exactPrecision()
+             << std::vector<double>{direction.x(), direction.y(), direction.z()}
+             << YAML::EndMap;
+}
+
 }

@@ -34,6 +34,15 @@ public:
 
     // Calls Display::getLocations() internally.
     virtual Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const = 0;
+
+    // Write what the constructor of the subclass reads. exportTo() writes one YAML map at the emitter's current
+    // position, exportEntries() only the keys and values, into the map open there.
+    void exportTo(YAML::Emitter& aEmitter) const {
+        aEmitter << YAML::BeginMap;
+        exportEntries(aEmitter);
+        aEmitter << YAML::EndMap;
+    }
+    virtual void exportEntries(YAML::Emitter& aEmitter) const = 0;
 };
 
 } // namespace deflectometry

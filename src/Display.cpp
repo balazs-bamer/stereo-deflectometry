@@ -27,4 +27,19 @@ Display::Display(YAML::Node const& aNode, Noise const& aNoise) : Device(aNode), 
     else {} // nothing to do
 }
 
+void Display::exportEntries(YAML::Emitter& aEmitter) const {
+    Device::exportEntries(aEmitter);
+    if(mCalibrated) {
+        aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
+                 << YAML::Key << csYamlKeySurfaceDeviation << YAML::Value;
+        mSurfaceDeviation.exportTo(aEmitter);
+        aEmitter << YAML::Key << csYamlKeyGammaCorrection << YAML::Value;
+        mGammaCorrection.exportTo(aEmitter);
+        aEmitter << YAML::Key << csYamlKeyLuminanceFalloff << YAML::Value;
+        mLuminanceFalloff.exportTo(aEmitter);
+        aEmitter << YAML::EndMap;
+    }
+    else {} // nothing to do
+}
+
 }
