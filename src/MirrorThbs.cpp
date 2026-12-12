@@ -92,27 +92,18 @@ std::vector<std::array<index_t, 5>> getRefinedBoxes(gismo::gsTHBSplineBasis<2, r
 } // namespace
 
 MirrorThbs::MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aDisplay) : Mirror(aNoise, aDisplay) {
-    if(aNode.contains(csYamlKeyFit)) {
-        readFit(aNode[csYamlKeyFit]);
-    }
-    else {} // nothing to do
-}
-
-// The spline is rebuilt the way it was made: knot vectors, tensor B-spline basis, THB basis, refinement with
-// all the boxes, then the coefficients, which are in G+Smo's basis order of exactly this basis.
-void MirrorThbs::readFit(YAML::Node const& aNode) {
     auto const nodeRadius = YAML::requireKey(aNode, csYamlKeyRadius);
     mRadius = nodeRadius.as<double>();
     if(mRadius <= 0.0 || !std::isfinite(mRadius)) {
         throw YAML::RepresentationException(nodeRadius.Mark(), "MirrorThbs: fit radius must be positive");
     }
-    auto const nodeThbSpline    = aNode[csYamlKeyThbSpline];
-    if(nodeThbSpline) {
-        auto const nodeValidRadius  = YAML::requireKey(nodeThbSpline, csYamlKeyValidRadius);
-        auto const nodeDegree       = YAML::requireKey(nodeThbSpline, csYamlKeyDegree);
-        auto const nodeKnots        = YAML::requireKey(nodeThbSpline, csYamlKeyKnots);
-        auto const nodeBoxes        = YAML::requireKey(nodeThbSpline, csYamlKeyRefinedBoxes);
-        auto const nodeCoefficients = YAML::requireKey(nodeThbSpline, csYamlKeyCoefficients);
+    auto const nodeSpline    = aNode[csYamlKeySpline];
+    if(nodeSpline) {
+        auto const nodeValidRadius  = YAML::requireKey(nodeSpline, csYamlKeyValidRadius);
+        auto const nodeDegree       = YAML::requireKey(nodeSpline, csYamlKeyDegree);
+        auto const nodeKnots        = YAML::requireKey(nodeSpline, csYamlKeyKnots);
+        auto const nodeBoxes        = YAML::requireKey(nodeSpline, csYamlKeyRefinedBoxes);
+        auto const nodeCoefficients = YAML::requireKey(nodeSpline, csYamlKeyCoefficients);
 
         auto const validRadius = nodeValidRadius.as<double>();
         auto const degrees     = nodeDegree.as<std::vector<uint32_t>>();
@@ -210,13 +201,13 @@ void MirrorThbs::readFit(YAML::Node const& aNode) {
 }
 
 void MirrorThbs::exportEntries(YAML::Emitter& aEmitter) const {
-    if(std::isfinite(mRadius)) {  // the fit node was read
-        aEmitter << YAML::Key << csYamlKeyFit << YAML::Value << YAML::BeginMap
+    if(std::isfinite(mRadius)) {
+        aEmitter << YAML::BeginMap
                  << YAML::Key << csYamlKeyRadius << YAML::Value << YAML::exactPrecision() << mRadius;
         if(hasSurface()) {
             auto const& basis       = mSurface.basis();
             auto const& tensorBasis = basis.tensorLevel(0);
-            aEmitter << YAML::Key << csYamlKeyThbSpline << YAML::Value << YAML::BeginMap
+            aEmitter << YAML::Key << csYamlKeySpline << YAML::Value << YAML::BeginMap
                      << YAML::Key << csYamlKeyValidRadius << YAML::Value << YAML::exactPrecision() << mValidRadius
                      << YAML::Key << csYamlKeyDegree << YAML::Value << YAML::Flow << YAML::BeginSeq;
             for(short i = 0; i < cDimension; ++i) {

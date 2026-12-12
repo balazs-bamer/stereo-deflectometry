@@ -13,13 +13,12 @@ namespace deflectometry {
 class MirrorThbs final : public Mirror {
 private:
     static constexpr char  csYamlKeyRadius[]       = "radius";
-    static constexpr char  csYamlKeyThbSpline[]    = "thbSpline";
+    static constexpr char  csYamlKeySpline[]       = "spline";
     static constexpr char  csYamlKeyValidRadius[]  = "validRadius";
     static constexpr char  csYamlKeyDegree[]       = "degree";
     static constexpr char  csYamlKeyKnots[]        = "knots";
     static constexpr char  csYamlKeyRefinedBoxes[] = "refinedBoxes";
     static constexpr char  csYamlKeyCoefficients[] = "coefficients";
-    static constexpr char  csYamlKeyFit[]          = "fit";
     static constexpr short cDimension              = 2;
 
     // Needs to be here, because it will be used to retrace the principal rays in every Gauss-Newton step.

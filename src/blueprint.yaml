@@ -65,7 +65,31 @@ mirrorPosition:
 # 
 mirror:
   reference:
-    # or thbSpline: with the contents of fit
+    thbSpline: # either this or zernike, never both
+      radius: 25  # physical aperture, centred on the mirror frame origin. Rays hitting outside it are rejected.
+      spline:
+        validRadius: 24.5  # only data inside this radius was fitted, the surface is trusted only here
+        degree: [3, 3]
+        knots:  # x, then y, in the mirror frame
+          - [-28, -28, -28, -28, -14, 0, 14, 28, 28, 28, 28]
+          - [-28, -28, -28, -28, -14, 0, 14, 28, 28, 28, 28]
+        refinedBoxes:  # [level, lowerX, lowerY, upperX, upperY], element indices on that level's grid
+          - [1, 7, 7, 8, 8]
+          - [2, 14, 12, 16, 14]
+        # ... 19 in total
+        coefficients: [0.8115875165683341, 0.6864510039038806, 0.4575148204790738]  # ...  heights, in G+Smo basis order
+        fit:
+          date: 2026-12-05T18:49:57+01:00
+          method: heightFit  # later slopeFit, rayFit
+          lambda: 1.0e-9  # thin-plate smoothing weight
+          refinementIterations: 2
+          residuals:  # one entry per data set, so one per camera in the stereo fit
+            - source: simulatedHeights
+              quantity: height  # height and screenPosition are in mm, slope in rad
+              pointCount: 24024
+              rms: 2.93e-05
+              p99: 0.000145
+              max: 0.000355
     zernike:
       radius: 100  # normalization radius, rho = r / radius
       degree: 1  # highest radial order n, at most 20
@@ -73,30 +97,8 @@ mirror:
       # OSA/ANSI normalization, each coefficient is the RMS height of its term over the circle, in mm.
       coefficients: [0.000000, 0.000000, 0.000000]
   fit:
-    radius: 25  # physical aperture, centred on the mirror frame origin. Rays hitting outside it are rejected.
-    thbSpline:
-      validRadius: 24.5  # only data inside this radius was fitted, the surface is trusted only here
-      degree: [3, 3]
-      knots:  # x, then y, in the mirror frame
-        - [-28, -28, -28, -28, -14, 0, 14, 28, 28, 28, 28]
-        - [-28, -28, -28, -28, -14, 0, 14, 28, 28, 28, 28]
-      refinedBoxes:  # [level, lowerX, lowerY, upperX, upperY], element indices on that level's grid
-        - [1, 7, 7, 8, 8]
-        - [2, 14, 12, 16, 14]
-      # ... 19 in total
-      coefficients: [0.8115875165683341, 0.6864510039038806, 0.4575148204790738]  # ...  heights, in G+Smo basis order
-      fit:
-        date: 2026-12-05T18:49:57+01:00
-        method: heightFit  # later slopeFit, rayFit
-        lambda: 1.0e-9  # thin-plate smoothing weight
-        refinementIterations: 2
-        residuals:  # one entry per data set, so one per camera in the stereo fit
-          - source: simulatedHeights
-            quantity: height  # height and screenPosition are in mm, slope in rad
-            pointCount: 24024
-            rms: 2.93e-05
-            p99: 0.000145
-            max: 0.000355
+    radius: 25
+    # fit mirror will save here, making re-reading impossible
 display:
   resolution: [1920, 1080] # width, height
   pixelSize: 0.5 # in mm

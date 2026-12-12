@@ -36,9 +36,14 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     auto const nodeMirror = YAML::requireKey(aNode, csYamlKeyMirror);
     if(mSimulation) {
         auto const nodeReference = YAML::requireKey(nodeMirror, csYamlKeyReference);
-        YAML::Node const nodeThbs = nodeReference[csYamlKeyThbs];
+        YAML::Node const nodeThbs = nodeReference[csYamlKeyThbSpline];
         YAML::Node const nodeZernike = nodeReference[csYamlKeyZernike];
+        if(nodeThbs && nodeZernike) {
+            throw YAML::RepresentationException(nodeReference.Mark(), "Only one mirror format is allowed for simulation.");
+        }
+        else {} // nothing to do
         if(nodeThbs) {
+            YAML::requireKey(nodeThbs, csYamlKeySpline);
             mMirrorRef = std::make_unique<MirrorThbs>(nodeThbs, *mNoise, *mDisplay);
         }
 #ifdef USE_CALIBRATION
@@ -52,7 +57,7 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     }
     else {} // nothing to do
     auto const nodeFit = YAML::requireKey(nodeMirror, csYamlKeyFit);
-    if(nodeFit.contains(csYamlKeyThbs)) {
+    if(nodeFit.contains(csYamlKeySpline)) {
         throw YAML::RepresentationException(nodeFit.Mark(), "THB definition is not allowed for the mirror to be measured.");
     }
     else {
@@ -135,7 +140,7 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
         // nothing to do, only simulation has a reference mirror
     }
     else if(dynamic_cast<MirrorThbs const*>(mMirrorRef.get()) != nullptr) {
-        referenceType = csYamlKeyThbs;
+        referenceType = csYamlKeyThbSpline;
     }
 #ifdef USE_CALIBRATION
     else if(dynamic_cast<MirrorZernike const*>(mMirrorRef.get()) != nullptr) {

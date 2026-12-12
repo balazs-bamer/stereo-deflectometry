@@ -27,7 +27,8 @@ private:
     static constexpr char csYamlKeyMirror[]          = "mirror";
     static constexpr char csYamlKeyReference[]       = "reference";
     static constexpr char csYamlKeyZernike[]         = "zernike";
-    static constexpr char csYamlKeyThbs[]            = "thbSpline";
+    static constexpr char csYamlKeyThbSpline[]       = "thbSpline";
+    static constexpr char csYamlKeySpline[]          = "spline";
     static constexpr char csYamlKeyFit[]             = "fit";
     static constexpr char csYamlKeyDisplay[]         = "display";
 
