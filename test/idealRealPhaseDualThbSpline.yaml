@@ -19,8 +19,10 @@ camera:
   resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
   pixelSize: 0.00345
   directCalibrationViewBand: 0.3  # the mirror starts at 34.0 % of the image height, the screen's bottom edge is at 13.5-27.9 %
-  calibration:  # ideal: no vignetting, flat field of focus, no blur
-    vignetting:  # variables: x and y on the sensor from the image centre. 1: nothing is vignetted.
+  fStop: 3.45  # the f-stop of the calibration and the experiment. Read by CameraFit, not saved.
+  calibration:  # ideal: no vignetting, no distortion, flat field of focus, no blur
+    # Variables of every polynomial: x right and y down in the image, in mm on the sensor from the image centre.
+    vignetting:  # 1: nothing is vignetted.
       outer:
         degrees: [0, 0]
         xMins: [-4.2228, -3.5328]
@@ -33,15 +35,39 @@ camera:
         spanOriginals: [8.4456, 7.0656]
         coefficients: [1]
         rrmsError: 0
-    conjugatePointDepth:  # along the optical axis from the entrance pupil: pupil-mirror 513.9 + half of mirror-screen 559.8
+    entrancePupilX:  # every ray through the entrance pupil centre
+      degrees: [0, 0]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [0]
+      rrmsError: 0
+    entrancePupilY:
+      degrees: [0, 0]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [0]
+      rrmsError: 0
+    conjugatePointX:  # the sensor point magnified by 1 / 0.032357, without distortion
+      degrees: [1, 0]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [0, 130.505894074]
+      rrmsError: 0
+    conjugatePointY:
+      degrees: [0, 1]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [0, 109.181401579]
+      rrmsError: 0
+    conjugatePointZ:  # along the optical axis from the entrance pupil: pupil-mirror 513.9 + half of mirror-screen 559.8
       degrees: [0, 0]
       xMins: [-4.2228, -3.5328]
       spanOriginals: [8.4456, 7.0656]
       coefficients: [793.8]
       rrmsError: 0
-    spread:  # blur for each f-number, in the middle and at the long edge of the image
-      middle:   {4: 0, 5.6: 0, 8: 0, 11: 0}
-      longEdge: {4: 0, 5.6: 0, 8: 0, 11: 0}
+    spread:  # blur in the middle and at the long edge of the image
+      middle:   0
+      longEdge: 0
 mirrorPosition:  # the vertex, 550 mm in front of the screen
   location: [0, -15.2, -550]
   direction: [0, -0.952406, 0.304833]  # the normal at the vertex: facing up, tilted 17.7 degrees toward the screen

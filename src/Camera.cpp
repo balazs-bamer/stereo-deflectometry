@@ -16,29 +16,43 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
         auto const nodeVignetting          = YAML::requireKey(nodeCalibration, csYamlKeyVignetting);
         auto const nodeVignettingOuter     = YAML::requireKey(nodeVignetting, csYamlKeyOuter);
         auto const nodeVignettingInner     = YAML::requireKey(nodeVignetting, csYamlKeyInner);
-        auto const nodeConjugatePointDepth = YAML::requireKey(nodeCalibration, csYamlKeyConjugatePointDepth);
-        mVignettingOuter     = PolynomApprox(nodeVignettingOuter);
-        mVignettingInner     = PolynomApprox(nodeVignettingInner);
-        mConjugatePointDepth = PolynomApprox(nodeConjugatePointDepth);
+        auto const nodeEntrancePupilX      = YAML::requireKey(nodeCalibration, csYamlKeyEntrancePupilX);
+        auto const nodeEntrancePupilY      = YAML::requireKey(nodeCalibration, csYamlKeyEntrancePupilY);
+        auto const nodeConjugatePointX     = YAML::requireKey(nodeCalibration, csYamlKeyConjugatePointX);
+        auto const nodeConjugatePointY     = YAML::requireKey(nodeCalibration, csYamlKeyConjugatePointY);
+        auto const nodeConjugatePointZ     = YAML::requireKey(nodeCalibration, csYamlKeyConjugatePointZ);
+        mVignettingOuter = PolynomApprox(nodeVignettingOuter);
+        mVignettingInner = PolynomApprox(nodeVignettingInner);
+        mEntrancePupilX  = PolynomApprox(nodeEntrancePupilX);
+        mEntrancePupilY  = PolynomApprox(nodeEntrancePupilY);
+        mConjugatePointX = PolynomApprox(nodeConjugatePointX);
+        mConjugatePointY = PolynomApprox(nodeConjugatePointY);
+        mConjugatePointZ = PolynomApprox(nodeConjugatePointZ);
         if(mVignettingOuter.getVariableCount() != 2u) {
             throw YAML::RepresentationException(nodeVignettingOuter.Mark(), "Camera: vignetting outer must have two variables");
         }
         else if(mVignettingInner.getVariableCount() != 2u) {
             throw YAML::RepresentationException(nodeVignettingInner.Mark(), "Camera: vignetting inner must have two variables");
         }
-        else if(mConjugatePointDepth.getVariableCount() != 2u) {
-            throw YAML::RepresentationException(nodeConjugatePointDepth.Mark(), "Camera: conjugatePointDepth must have two variables");
+        else if(mEntrancePupilX.getVariableCount() != 2u) {
+            throw YAML::RepresentationException(nodeEntrancePupilX.Mark(), "Camera: entrancePupilX must have two variables");
+        }
+        else if(mEntrancePupilY.getVariableCount() != 2u) {
+            throw YAML::RepresentationException(nodeEntrancePupilY.Mark(), "Camera: entrancePupilY must have two variables");
+        }
+        else if(mConjugatePointX.getVariableCount() != 2u) {
+            throw YAML::RepresentationException(nodeConjugatePointX.Mark(), "Camera: conjugatePointX must have two variables");
+        }
+        else if(mConjugatePointY.getVariableCount() != 2u) {
+            throw YAML::RepresentationException(nodeConjugatePointY.Mark(), "Camera: conjugatePointY must have two variables");
+        }
+        else if(mConjugatePointZ.getVariableCount() != 2u) {
+            throw YAML::RepresentationException(nodeConjugatePointZ.Mark(), "Camera: conjugatePointZ must have two variables");
         }
         else {} // nothing to do
         auto const nodeSpread         = YAML::requireKey(nodeCalibration, csYamlKeySpread);
-        auto const nodeSpreadMiddle   = YAML::requireKey(nodeSpread, csYamlKeyMiddle);
-        auto const nodeSpreadLongEdge = YAML::requireKey(nodeSpread, csYamlKeyLongEdge);
-        for(auto const& entry : nodeSpreadMiddle.as<std::map<double, double>>()) {
-            mSpreadMiddle[entry.first] = entry.second;
-        }
-        for(auto const& entry : nodeSpreadLongEdge.as<std::map<double, double>>()) {
-            mSpreadLongEdge[entry.first] = entry.second;
-        }
+        mSpreadMiddle   = YAML::requireKey(nodeSpread, csYamlKeyMiddle).as<double>();
+        mSpreadLongEdge = YAML::requireKey(nodeSpread, csYamlKeyLongEdge).as<double>();
         mCalibrated = true;
     }
     else {} // nothing to do
@@ -55,11 +69,19 @@ void Camera::exportEntries(YAML::Emitter& aEmitter) const {
         aEmitter << YAML::Key << csYamlKeyInner << YAML::Value;
         mVignettingInner.exportTo(aEmitter);
         aEmitter << YAML::EndMap
-                 << YAML::Key << csYamlKeyConjugatePointDepth << YAML::Value;
-        mConjugatePointDepth.exportTo(aEmitter);
+                 << YAML::Key << csYamlKeyEntrancePupilX << YAML::Value;
+        mEntrancePupilX.exportTo(aEmitter);
+        aEmitter << YAML::Key << csYamlKeyEntrancePupilY << YAML::Value;
+        mEntrancePupilY.exportTo(aEmitter);
+        aEmitter << YAML::Key << csYamlKeyConjugatePointX << YAML::Value;
+        mConjugatePointX.exportTo(aEmitter);
+        aEmitter << YAML::Key << csYamlKeyConjugatePointY << YAML::Value;
+        mConjugatePointY.exportTo(aEmitter);
+        aEmitter << YAML::Key << csYamlKeyConjugatePointZ << YAML::Value;
+        mConjugatePointZ.exportTo(aEmitter);
         aEmitter << YAML::Key << csYamlKeySpread << YAML::Value << YAML::BeginMap
-                 << YAML::Key << csYamlKeyMiddle   << YAML::Value << YAML::Flow << YAML::exactPrecision() << mSpreadMiddle
-                 << YAML::Key << csYamlKeyLongEdge << YAML::Value << YAML::Flow << YAML::exactPrecision() << mSpreadLongEdge
+                 << YAML::Key << csYamlKeyMiddle   << YAML::Value << YAML::exactPrecision() << mSpreadMiddle
+                 << YAML::Key << csYamlKeyLongEdge << YAML::Value << YAML::exactPrecision() << mSpreadLongEdge
                  << YAML::EndMap
                  << YAML::EndMap;
     }

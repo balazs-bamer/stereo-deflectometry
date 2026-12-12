@@ -32,7 +32,11 @@ protected:
     static constexpr char csYamlKeyVignetting[]          = "vignetting";
     static constexpr char csYamlKeyOuter[]               = "outer";
     static constexpr char csYamlKeyInner[]               = "inner";
-    static constexpr char csYamlKeyConjugatePointDepth[] = "conjugatePointDepth";
+    static constexpr char csYamlKeyEntrancePupilX[]      = "entrancePupilX";
+    static constexpr char csYamlKeyEntrancePupilY[]      = "entrancePupilY";
+    static constexpr char csYamlKeyConjugatePointX[]     = "conjugatePointX";
+    static constexpr char csYamlKeyConjugatePointY[]     = "conjugatePointY";
+    static constexpr char csYamlKeyConjugatePointZ[]     = "conjugatePointZ";
     static constexpr char csYamlKeySpread[]              = "spread";
     static constexpr char csYamlKeyMiddle[]              = "middle";
     static constexpr char csYamlKeyLongEdge[]            = "longEdge";
@@ -47,13 +51,19 @@ protected:
     // cameraPositions; once calibrated, simulated or real, the centre of the entrance pupil.
     CoordinateTransform      mTransform2world;
     CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
-    // The polynomials below are used to compute chief rays,
-    // distortion and per-pixel ray table.
+    // The polynomials below are functions of the pixel position, valid for the focus and f-stop of the calibration.
+    // The vignetting shapes the bundle of a pixel. Its backtrace ray runs in the camera frame from
+    // (entrancePupilX, entrancePupilY, 0), where the calibrated ray crosses the entrance pupil plane, through the
+    // conjugate point (conjugatePointX, conjugatePointY, conjugatePointZ), the point imaged sharply on the pixel.
     PolynomApprox            mVignettingOuter;
     PolynomApprox            mVignettingInner;
-    PolynomApprox            mConjugatePointDepth;  // along the optical axis from the entrance pupil centre
-    std::map<double, double> mSpreadMiddle;
-    std::map<double, double> mSpreadLongEdge;
+    PolynomApprox            mEntrancePupilX;
+    PolynomApprox            mEntrancePupilY;
+    PolynomApprox            mConjugatePointX;
+    PolynomApprox            mConjugatePointY;
+    PolynomApprox            mConjugatePointZ;
+    double                   mSpreadMiddle   = 0.;  // blur in the middle of the image
+    double                   mSpreadLongEdge = 0.;  // blur at the long edge of the image
 
 public:
     Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay);
