@@ -17,8 +17,8 @@ public:
             mId = YAML::requireKey(aNode, csYamlKeyId).as<std::string>();
         }
 
-    cv::Mat        capture() override;
-    PixelLocations getEstimatedPixelLocations() const override;
+    cv::Mat        capture() override { return {}; } // TODO
+    PixelLocations getEstimatedPixelLocations() const override { return {}; } // TODO
 };
 
 } // namespace deflectometry

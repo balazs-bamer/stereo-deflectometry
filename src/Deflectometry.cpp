@@ -34,13 +34,14 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     auto const nodeMirror = YAML::requireKey(aNode, csYamlKeyMirror);
     if(mSimulation) {
         auto const nodeReference = YAML::requireKey(nodeMirror, csYamlKeyReference);
-        YAML::Node nodeInside;
-        if(nodeInside = nodeReference[csYamlKeyThbs]) {
-            mMirrorRef = std::make_unique<MirrorThbs>(nodeInside, *mNoise, *mDisplay);
+        YAML::Node const nodeThbs = nodeReference[csYamlKeyThbs];
+        YAML::Node const nodeZernike = nodeReference[csYamlKeyZernike];
+        if(nodeThbs) {
+            mMirrorRef = std::make_unique<MirrorThbs>(nodeThbs, *mNoise, *mDisplay);
         }
 #ifdef USE_CALIBRATION
-        else if(nodeInside = nodeReference[csYamlKeyZernike]) {
-            mMirrorRef = std::make_unique<MirrorZernike>(nodeInside, *mNoise, *mDisplay);
+        else if(nodeZernike) {
+            mMirrorRef = std::make_unique<MirrorZernike>(nodeZernike, *mNoise, *mDisplay);
         }
 #endif        
         else {
@@ -83,8 +84,8 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
         throw YAML::RepresentationException(nodePhaseMeasureType.Mark(), "Invalid phaseMeasure type.");
     }
 
-    YAML::Node nodePos;
-    if(nodePos = aNode[csYamlKeyCameraPositions]) {
+    YAML::Node const nodePos = aNode[csYamlKeyCameraPositions];
+    if(nodePos) {
         if(mSimulation) {
             if(!nodePos.IsSequence() || nodePos.size() != gsCameraPositionCount) {
                 throw YAML::RepresentationException(nodePos.Mark(), "Invalid camera positions.");
@@ -101,8 +102,7 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     }
     else {} // nothing to do
 
-    nodePos = YAML::requireKey(aNode, csYamlKeyMirrorPosition);
-    CoordinateTransform mirrorPosition(nodePos);
+    CoordinateTransform mirrorPosition(requireKey(aNode, csYamlKeyMirrorPosition));
     mMirrorFit->setTransform2world(mirrorPosition);
     if(mMirrorRef) {
         mMirrorRef->setTransform2world(mirrorPosition);

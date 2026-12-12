@@ -43,8 +43,8 @@ public:
     void setCameraPositions(CameraPositions const& aCameraPositions) { mCameraPositions = aCameraPositions; }
     void setCamera(Camera * const aCamera) { mCamera = aCamera; }
 
-    Values      reflectLight(Rays const& aRaysInMirrorSpace) const override;
-    Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const override;
+    Values      reflectLight(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
+    Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
 
     // Calls getEstimatedPixelLocations for both cameras in each Gauss-Newton step
     // This is also the place for the stereo depth search in rough-algorithm-plan

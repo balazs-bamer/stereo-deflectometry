@@ -11,8 +11,8 @@ public:
     CameraSimulated(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay)
         : Camera(aNode, aNoise, aMirrorRef, aMirrorFit, aDisplay) {}
 
-    cv::Mat        capture() override;
-    PixelLocations getEstimatedPixelLocations() const override;
+    cv::Mat        capture() override { return {}; } // TODO
+    PixelLocations getEstimatedPixelLocations() const override { return {}; } // TODO
 };
 
 } // namespace deflectometry

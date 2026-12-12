@@ -38,6 +38,7 @@ private:
     std::unique_ptr<MirrorThbs>             mMirrorFit;
     std::unique_ptr<Camera>                 mCamera;
     bool                                    mSimulation;
+    // Only used in initial version of simulation. Later even simulation will rely on estimated values.
     CameraPositions                         mCameraPositions;
 
 public:
