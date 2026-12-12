@@ -26,15 +26,16 @@ private:
     Camera *mCamera;
     // Location and direction for each camera
     CameraPositions mCameraPositions;
-    // Physical aperture, centred on the mirror frame origin. Rays hitting outside it are rejected. NaN without fit.
+    // Physical aperture, centred on the mirror frame origin. Rays hitting outside it are rejected.
     double  mRadius      = std::numeric_limits<double>::quiet_NaN();
-    // Only data inside this radius was fitted, the surface is trusted only here. NaN without fit.
+    // Only data inside this radius was fitted, the surface is trusted only here. NaN without spline.
     double  mValidRadius = std::numeric_limits<double>::quiet_NaN();
     // Height z over the x-y plane of the mirror frame. Empty, without basis and coefficients, until read or fitted.
     gismo::gsTHBSpline<cDimension> mSurface;
 
 public:
-    // aNode is the mirror node. Its fit node is optional, without it the mirror has no surface until fit().
+    // aNode is the fit node of the measured mirror, or the thbSpline node of the reference. The radius is required,
+    // the spline is optional, without it the mirror has no surface until fit().
     MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aDisplay);
 
     bool hasSurface() const { return mSurface.coefs().size() > 0; }
@@ -45,7 +46,7 @@ public:
     Values      reflectLight(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
     Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
 
-    // Writes the fit node, if the constructor read one: the radius, and the spline if there is one, as the knots and
+    // Writes what the constructor reads: the radius, and the spline if there is one, as the knots and
     // degrees of level 0, the refined boxes and the coefficients. The boxes rebuild the same basis with the same
     // coefficient order, but they are not necessarily the boxes read: for each level from 1 up, they cover the
     // region refined to at least that level, merged into rectangles. So a spline is always written the same way.
@@ -55,9 +56,6 @@ public:
     // This is also the place for the stereo depth search in rough-algorithm-plan
     // Returns σ²(JᵀJ)⁻¹
     cv::Mat     fit(StereoPixelLocations const& aSeenLocations);
-
-private:
-    void readFit(YAML::Node const& aNodeFit);
 };
 
 } // namespace deflectometry

@@ -17,6 +17,11 @@ public:
             mId = YAML::requireKey(aNode, csYamlKeyId).as<std::string>();
         }
 
+    void exportEntries(YAML::Emitter& aEmitter) const override {
+        Camera::exportEntries(aEmitter);
+        aEmitter << YAML::Key << csYamlKeyId << YAML::Value << mId;
+    }
+
     cv::Mat        capture() override { return {}; } // TODO
     PixelLocations getEstimatedPixelLocations() const override { return {}; } // TODO
 };

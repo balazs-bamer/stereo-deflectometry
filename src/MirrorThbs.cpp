@@ -12,8 +12,8 @@ namespace deflectometry {
 
 namespace {
 
-// The refinement as [level, lowerX, lowerY, upperX, upperY] boxes, as readFit() reads them: for each level from 1 up,
-// the region refined to at least that level, as rectangles of that level's elements, merged along x, then along y.
+// The refinement as [level, lowerX, lowerY, upperX, upperY] boxes, as the constructor reads them: for each level from
+// 1 up, the region refined to at least that level, as rectangles of that level's elements, merged along x, then y.
 // A leaf of G+Smo's refinement tree is aligned to the grid of its own level, so an element of a level lies either in
 // one coarser leaf or entirely in leaves of that level or finer. The region is therefore made of whole elements, and
 // a finer leaf that covers only part of an element still marks all of it. The boxes depend only on the level of each
@@ -201,47 +201,42 @@ MirrorThbs::MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aD
 }
 
 void MirrorThbs::exportEntries(YAML::Emitter& aEmitter) const {
-    if(std::isfinite(mRadius)) {
-        aEmitter << YAML::BeginMap
-                 << YAML::Key << csYamlKeyRadius << YAML::Value << YAML::exactPrecision() << mRadius;
-        if(hasSurface()) {
-            auto const& basis       = mSurface.basis();
-            auto const& tensorBasis = basis.tensorLevel(0);
-            aEmitter << YAML::Key << csYamlKeySpline << YAML::Value << YAML::BeginMap
-                     << YAML::Key << csYamlKeyValidRadius << YAML::Value << YAML::exactPrecision() << mValidRadius
-                     << YAML::Key << csYamlKeyDegree << YAML::Value << YAML::Flow << YAML::BeginSeq;
-            for(short i = 0; i < cDimension; ++i) {
-                aEmitter << tensorBasis.degree(i);
-            }
-            aEmitter << YAML::EndSeq
-                     << YAML::Key << csYamlKeyKnots << YAML::Value << YAML::BeginSeq;
-            for(short i = 0; i < cDimension; ++i) {
-                aEmitter << YAML::Flow << YAML::exactPrecision() << YAML::BeginSeq;
-                for(auto const knot : tensorBasis.knots(i)) {  // repeated according to multiplicity, as read
-                    aEmitter << knot;
-                }
-                aEmitter << YAML::EndSeq;
-            }
-            aEmitter << YAML::EndSeq
-                     << YAML::Key << csYamlKeyRefinedBoxes << YAML::Value << YAML::BeginSeq;
-            for(auto const& box : getRefinedBoxes(basis)) {
-                aEmitter << YAML::Flow << YAML::BeginSeq;
-                for(auto const value : box) {
-                    aEmitter << value;
-                }
-                aEmitter << YAML::EndSeq;
-            }
-            aEmitter << YAML::EndSeq
-                     << YAML::Key << csYamlKeyCoefficients << YAML::Value << YAML::Flow << YAML::exactPrecision()
-                     << YAML::BeginSeq;
-            for(index_t i = 0; i < mSurface.coefs().rows(); ++i) {
-                aEmitter << mSurface.coefs()(i, 0);
-            }
-            aEmitter << YAML::EndSeq
-                     << YAML::EndMap;
+    aEmitter << YAML::Key << csYamlKeyRadius << YAML::Value << YAML::exactPrecision() << mRadius;
+    if(hasSurface()) {
+        auto const& basis       = mSurface.basis();
+        auto const& tensorBasis = basis.tensorLevel(0);
+        aEmitter << YAML::Key << csYamlKeySpline << YAML::Value << YAML::BeginMap
+                 << YAML::Key << csYamlKeyValidRadius << YAML::Value << YAML::exactPrecision() << mValidRadius
+                 << YAML::Key << csYamlKeyDegree << YAML::Value << YAML::Flow << YAML::BeginSeq;
+        for(short i = 0; i < cDimension; ++i) {
+            aEmitter << tensorBasis.degree(i);
         }
-        else {} // nothing to do
-        aEmitter << YAML::EndMap;
+        aEmitter << YAML::EndSeq
+                 << YAML::Key << csYamlKeyKnots << YAML::Value << YAML::BeginSeq;
+        for(short i = 0; i < cDimension; ++i) {
+            aEmitter << YAML::Flow << YAML::exactPrecision() << YAML::BeginSeq;
+            for(auto const knot : tensorBasis.knots(i)) {  // repeated according to multiplicity, as read
+                aEmitter << knot;
+            }
+            aEmitter << YAML::EndSeq;
+        }
+        aEmitter << YAML::EndSeq
+                 << YAML::Key << csYamlKeyRefinedBoxes << YAML::Value << YAML::BeginSeq;
+        for(auto const& box : getRefinedBoxes(basis)) {
+            aEmitter << YAML::Flow << YAML::BeginSeq;
+            for(auto const value : box) {
+                aEmitter << value;
+            }
+            aEmitter << YAML::EndSeq;
+        }
+        aEmitter << YAML::EndSeq
+                 << YAML::Key << csYamlKeyCoefficients << YAML::Value << YAML::Flow << YAML::exactPrecision()
+                 << YAML::BeginSeq;
+        for(index_t i = 0; i < mSurface.coefs().rows(); ++i) {
+            aEmitter << mSurface.coefs()(i, 0);
+        }
+        aEmitter << YAML::EndSeq
+                 << YAML::EndMap;
     }
     else {} // nothing to do
 }

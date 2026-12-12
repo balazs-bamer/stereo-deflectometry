@@ -61,7 +61,7 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
         throw YAML::RepresentationException(nodeFit.Mark(), "THB definition is not allowed for the mirror to be measured.");
     }
     else {
-        mMirrorFit = std::make_unique<MirrorThbs>(nodeMirror, *mNoise, *mDisplay);
+        mMirrorFit = std::make_unique<MirrorThbs>(nodeFit, *mNoise, *mDisplay);
     }
 
     auto const nodeCamera = YAML::requireKey(aNode, csYamlKeyCamera);
@@ -171,7 +171,7 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
     else {} // nothing to do
     aEmitter << YAML::Key << csYamlKeyMirrorPosition << YAML::Value;
     mMirrorFit->getTransform2world().exportTo(aEmitter);
-    // The mirror node holds the reference mirror and the fit of the measured one, which reads its key from there.
+    // The mirror node holds the reference mirror and the fit node of the measured one.
     aEmitter << YAML::Key << csYamlKeyMirror << YAML::Value << YAML::BeginMap;
     if(mMirrorRef) {
         aEmitter << YAML::Key << csYamlKeyReference << YAML::Value << YAML::BeginMap
@@ -180,7 +180,8 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
         aEmitter << YAML::EndMap;
     }
     else {} // nothing to do
-    mMirrorFit->exportEntries(aEmitter);
+    aEmitter << YAML::Key << csYamlKeyFit << YAML::Value;
+    mMirrorFit->exportTo(aEmitter);
     aEmitter << YAML::EndMap
              << YAML::Key << csYamlKeyDisplay << YAML::Value;
     mDisplay->exportTo(aEmitter);
