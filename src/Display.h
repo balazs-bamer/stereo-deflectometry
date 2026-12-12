@@ -14,7 +14,7 @@ namespace deflectometry {
 
 // The world coordinate system is tied to the display,
 // with +x right, +y down and +z into the screen, away from the viewer.
-// The origin is at the centre of the top-left pixel. This is a right-handed frame (x × y = z).
+// The origin is at the middle of the screen. This is a right-handed frame (x × y = z).
 class Display : public Device {
 protected:
     static constexpr char csYamlKeySurfaceDeviation[] = "surfaceDeviation";

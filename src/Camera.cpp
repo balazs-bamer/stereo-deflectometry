@@ -13,7 +13,6 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
     mDirectCalibrationViewBand = YAML::requireKey(aNode, csYamlKeyDcvb).as<double>();
     if(aNode.contains(csYamlKeyCalibration)) {
         auto const nodeCalibration         = aNode[csYamlKeyCalibration];
-        mPupilDepth = YAML::requireKey(nodeCalibration, csYamlKeyPupilDepth).as<double>();
         auto const nodeVignetting          = YAML::requireKey(nodeCalibration, csYamlKeyVignetting);
         auto const nodeVignettingOuter     = YAML::requireKey(nodeVignetting, csYamlKeyOuter);
         auto const nodeVignettingInner     = YAML::requireKey(nodeVignetting, csYamlKeyInner);
@@ -50,7 +49,6 @@ void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::Key << csYamlKeyDcvb << YAML::Value << YAML::exactPrecision() << mDirectCalibrationViewBand;
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
-                 << YAML::Key << csYamlKeyPupilDepth << YAML::Value << YAML::exactPrecision() << mPupilDepth
                  << YAML::Key << csYamlKeyVignetting << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyOuter << YAML::Value;
         mVignettingOuter.exportTo(aEmitter);

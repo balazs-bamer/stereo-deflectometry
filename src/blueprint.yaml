@@ -16,6 +16,9 @@ camera:
   pixelSize: 0.0005
   directCalibrationViewBand: 0.3  # ratio of upper band of CCD with definitely no view of the mirror.
   # lens is needed for simulated CameraFit, which is only used in calibration instead of the real lens. 
+  # frontFromSensor: distance of the lens's front vertex from the sensor. Only in simulation, with the lens. It sets
+  # the focus, here at infinity, because the last thickness is the back focal distance.
+  frontFromSensor: 115.219741818
   # roc: radius of curvature, 0 is flat; radius: aperture radius; thickness: distance to the next surface.
   lens:  # Tessar from Goptical examples (roc = 1/curvature there). Supported type is AbbeVd, later also AbbeVe
     - {roc: 32.06478523119079, radius: 14.934638, thickness: 4.627804137, material: {type: AbbeVd, n_d: 1.607170, V_d: 59.5002}}
@@ -29,7 +32,6 @@ camera:
   # Must be present during deflectometry.
   calibration:
     date: 2026-12-05T18:49:57+01:00
-    pupilDepth: 22
     vignetting:
       outer:
         degrees: [4, 2]
@@ -43,7 +45,7 @@ camera:
         spanOriginals: [9.5, 2.8000000000000003]
         coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
         rrmsError: 5.00054894854412e-07
-    conjugatePointDepth:
+    conjugatePointDepth:  # along the optical axis from the entrance pupil centre, the calibrated camera location
       degrees: [4, 2]
       xMins: [0, -1]
       spanOriginals: [9.5, 2.8000000000000003]
@@ -54,9 +56,9 @@ camera:
       longEdge: {"2.8": 0.000000, "4": 0.000000, "5.6": 0.000000, "8": 0.000000}
 # only needed for initial simulations
 cameraPositions:
-  - location: [10, 0, 0] # in world coordinates
+  - location: [10, 0, 0] # in world coordinates, the sensor centre
     direction: [-1, 0, 0] # in world coordinates, vector showing the direction of the camera, roll is 0.
-  - location: [0, 10, 0] # in world coordinates
+  - location: [0, 10, 0] # in world coordinates, the sensor centre
     direction: [0, -1, 0] # in world coordinates, vector showing the direction of the camera, roll is 0.
 # Needed exactly initially, approximately later.
 mirrorPosition:

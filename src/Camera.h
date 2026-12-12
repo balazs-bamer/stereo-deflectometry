@@ -29,7 +29,6 @@ namespace deflectometry {
 class Camera : public Device {
 protected:
     static constexpr char csYamlKeyDcvb[]                = "directCalibrationViewBand";
-    static constexpr char csYamlKeyPupilDepth[]          = "pupilDepth";
     static constexpr char csYamlKeyVignetting[]          = "vignetting";
     static constexpr char csYamlKeyOuter[]               = "outer";
     static constexpr char csYamlKeyInner[]               = "inner";
@@ -44,14 +43,15 @@ protected:
     Display&                 mDisplay;
     // ratio of upper band of CCD with definitely no view of the mirror.
     double                   mDirectCalibrationViewBand = 0.3;  
+    // The origin of the camera frame, the camera location: in simulation before calibration the sensor centre, as in
+    // cameraPositions; once calibrated, simulated or real, the centre of the entrance pupil.
     CoordinateTransform      mTransform2world;
     CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
-    // The pupilDepth and the polynomials below are used to compute chief rays,
+    // The polynomials below are used to compute chief rays,
     // distortion and per-pixel ray table.
-    double                   mPupilDepth;
     PolynomApprox            mVignettingOuter;
     PolynomApprox            mVignettingInner;
-    PolynomApprox            mConjugatePointDepth;
+    PolynomApprox            mConjugatePointDepth;  // along the optical axis from the entrance pupil centre
     std::map<double, double> mSpreadMiddle;
     std::map<double, double> mSpreadLongEdge;
 

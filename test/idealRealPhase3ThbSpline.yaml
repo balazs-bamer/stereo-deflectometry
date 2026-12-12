@@ -1,0 +1,84 @@
+# Ideal stereo deflectometry test setup. Real measurement, phaseMeasure 3, THB spline reference mirror. Every
+# calibration is ideal and the noise is off.
+# Lengths are in mm, in the world frame of Display.h: origin at the middle of the screen, +x right, +y down, +z into
+# the screen. The screen stands in the plane z = 0. The mirror lies 550 mm in front of it, 275 mm above its bottom
+# edge. The two cameras look down at the mirror from further in front, and see the bottom of the screen directly in
+# the top of their images. The reflections of the mirror cover 13.6 % of the screen for each camera.
+simulation: false
+noise:
+  seed: 0  # off
+phaseMeasure:
+  type: 3
+camera:
+  id: 0  # /dev/video0
+  resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
+  pixelSize: 0.00345
+  directCalibrationViewBand: 0.3  # the mirror starts at 34.0 % of the image height, the screen's bottom edge is at 13.5-27.9 %
+  calibration:  # ideal: no vignetting, flat field of focus, no blur
+    vignetting:  # variables: x and y on the sensor from the image centre. 1: nothing is vignetted.
+      outer:
+        degrees: [0, 0]
+        xMins: [-4.2228, -3.5328]
+        spanOriginals: [8.4456, 7.0656]
+        coefficients: [1]
+        rrmsError: 0
+      inner:
+        degrees: [0, 0]
+        xMins: [-4.2228, -3.5328]
+        spanOriginals: [8.4456, 7.0656]
+        coefficients: [1]
+        rrmsError: 0
+    conjugatePointDepth:  # along the optical axis from the entrance pupil: pupil-mirror 513.9 + half of mirror-screen 559.8
+      degrees: [0, 0]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [793.8]
+      rrmsError: 0
+    spread:  # blur for each f-number, in the middle and at the long edge of the image
+      middle:   {4: 0, 5.6: 0, 8: 0, 11: 0}
+      longEdge: {4: 0, 5.6: 0, 8: 0, 11: 0}
+mirrorPosition:  # the vertex, 550 mm in front of the screen
+  location: [0, -15.2, -550]
+  direction: [0, -0.952406, 0.304833]  # the normal at the vertex: facing up, tilted 17.7 degrees toward the screen
+mirror:
+  reference:  # read only in simulation
+    thbSpline:  # concave paraboloid, 160 mm diameter, 10 mm deep: height r^2 / 640 toward the mirror direction
+      radius: 80
+      spline:  # cubic, without refinement, it represents the paraboloid exactly
+        validRadius: 80
+        degree: [3, 3]
+        knots:
+          - [-80, -80, -80, -80, -40, 0, 40, 80, 80, 80, 80]
+          - [-80, -80, -80, -80, -40, 0, 40, 80, 80, 80, 80]
+        refinedBoxes: []
+        coefficients: [20, 16.666666666666668, 11.666666666666668, 9.166666666666668, 11.666666666666668, 16.666666666666668, 20,
+                       16.666666666666668, 13.333333333333334, 8.333333333333334, 5.833333333333334, 8.333333333333334, 13.333333333333334, 16.666666666666668,
+                       11.666666666666668, 8.333333333333334, 3.3333333333333335, 0.8333333333333334, 3.3333333333333335, 8.333333333333334, 11.666666666666668,
+                       9.166666666666668, 5.833333333333334, 0.8333333333333334, -1.6666666666666667, 0.8333333333333334, 5.833333333333334, 9.166666666666668,
+                       11.666666666666668, 8.333333333333334, 3.3333333333333335, 0.8333333333333334, 3.3333333333333335, 8.333333333333334, 11.666666666666668,
+                       16.666666666666668, 13.333333333333334, 8.333333333333334, 5.833333333333334, 8.333333333333334, 13.333333333333334, 16.666666666666668,
+                       20, 16.666666666666668, 11.666666666666668, 9.166666666666668, 11.666666666666668, 16.666666666666668, 20]
+  fit:
+    radius: 80
+display:
+  resolution: [1920, 1080]  # HD, 1060 mm diagonal
+  pixelSize: 0.481182327788
+  calibration:  # ideal: flat, linear, uniform
+    surfaceDeviation:  # variables: world x and y on the screen. 0: flat.
+      degrees: [0, 0]
+      xMins: [-461.694444, -259.597866]
+      spanOriginals: [923.388887, 519.195732]
+      coefficients: [0]
+      rrmsError: 0
+    gammaCorrection:  # variable: commanded intensity from 0 to 1. The identity: linear.
+      degrees: [1]
+      xMins: [0]
+      spanOriginals: [1]
+      coefficients: [0.5, 0.5]
+      rrmsError: 0
+    luminanceFalloff:  # variable: viewing angle from the screen normal, in degrees. 1: no falloff.
+      degrees: [0]
+      xMins: [0]
+      spanOriginals: [90]
+      coefficients: [1]
+      rrmsError: 0
