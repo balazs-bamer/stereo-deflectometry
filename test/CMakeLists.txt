@@ -10,3 +10,16 @@ foreach(test IN ITEMS polynomApproxAccuracyTest polynomApproxEvalTest polynomApp
     )
     gtest_discover_tests(${test})
 endforeach()
+
+# Reads, writes, reads and writes again every .yaml file of this directory, writing into the build directory.
+# Its tests are listed when ctest runs, so a new .yaml file is tested without rebuilding.
+add_executable(yamlReadWriteTest yamlReadWriteTest.cpp)
+target_link_libraries(yamlReadWriteTest PRIVATE
+    deflectometryCore
+    GTest::gtest_main
+)
+target_compile_definitions(yamlReadWriteTest PRIVATE
+    DEFLECTOMETRY_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    DEFLECTOMETRY_TEST_BINARY_DIR="${CMAKE_CURRENT_BINARY_DIR}"
+)
+gtest_discover_tests(yamlReadWriteTest DISCOVERY_MODE PRE_TEST NO_PRETTY_VALUES)
