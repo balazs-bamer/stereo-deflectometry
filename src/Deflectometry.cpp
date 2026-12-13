@@ -15,7 +15,11 @@
 #include "yamlHelpers.h"
 
 #include <stdexcept>
+#include <thread>
+#include <chrono>
 
+
+using namespace std::chrono_literals;
 
 namespace deflectometry {
 
@@ -28,7 +32,7 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     auto const nodeDisplay = YAML::requireKey(aNode, csYamlKeyDisplay);
     if(mSimulation) {
         mDisplay = std::make_unique<DisplaySimulated>(nodeDisplay, *mNoise);
-    } 
+    }
     else {
         mDisplay = std::make_unique<DisplayReal>(nodeDisplay, *mNoise);
     }
@@ -50,7 +54,7 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
         else if(nodeZernike) {
             mMirrorRef = std::make_unique<MirrorZernike>(nodeZernike, *mNoise, *mDisplay);
         }
-#endif        
+#endif
         else {
             throw YAML::RepresentationException(nodeReference.Mark(), "Missing or invalid mirror format for simulation.");
         }
@@ -67,12 +71,12 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     auto const nodeCamera = YAML::requireKey(aNode, csYamlKeyCamera);
     if(mSimulation) {
         mCamera = std::make_unique<CameraSimulated>(nodeCamera, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
-    } 
+    }
     else {
         mCamera = std::make_unique<CameraReal>(nodeCamera, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
     }
     mMirrorFit->setCamera(mCamera.get());
-    
+
     auto const nodePhaseMeasure = YAML::requireKey(aNode, csYamlKeyPhaseMeasure);
     auto const nodePhaseMeasureType = YAML::requireKey(nodePhaseMeasure, csYamlKeyType);
     auto const phaseMeasureType = nodePhaseMeasureType.as<std::string>();
@@ -188,8 +192,29 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::EndMap;
 }
 
-void Deflectometry::run() {
+void Deflectometry::run(Observer& aObserver) {
+    // The shares of the steps are guesses until the steps are implemented and timed.
+    ProgressScope const whole(aObserver);
+
+    ProgressScope const acquisition(whole, 0., .4);
+    acquisition.message("Acquiring the fringe patterns");
+    acquisition.step(0.);
+    std::this_thread::sleep_for(400ms);
+    // TODO display and capture the patterns of mPhaseMeasure, call acquisition.step() after each pattern
+    acquisition.step(1.);
+
+    ProgressScope const decoding(whole, .4, .5);
+    decoding.message("Decoding the phases");
+    std::this_thread::sleep_for(100ms);
+    // TODO decode the phase maps, call decoding.step() after each camera position
+    decoding.step(1.);
+
+    ProgressScope const fit(whole, .5, 1.);
+    fit.message("Fitting the mirror surface");
+    std::this_thread::sleep_for(500ms);
     // TODO obtain camera positions for real run and set them to mCameraPositions, mMirrorFit
+    // TODO fit, call fit.step() after each iteration
+    fit.step(1.);
 }
 
 }

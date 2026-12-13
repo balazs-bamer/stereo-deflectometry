@@ -2,7 +2,7 @@ include(GoogleTest)
 
 # One executable per test source, all linking the same libraries. deflectometryCore holds
 # yamlHelpers.cpp and passes on Eigen (through G+Smo) and yaml-cpp, as its headers include them.
-foreach(test IN ITEMS polynomApproxAccuracyTest polynomApproxEvalTest polynomApproxYamlTest)
+foreach(test IN ITEMS polynomApproxAccuracyTest polynomApproxEvalTest polynomApproxYamlTest progressTest)
     add_executable(${test} ${test}.cpp)
     target_link_libraries(${test} PRIVATE
         deflectometryCore
@@ -10,6 +10,7 @@ foreach(test IN ITEMS polynomApproxAccuracyTest polynomApproxEvalTest polynomApp
     )
     gtest_discover_tests(${test})
 endforeach()
+target_compile_definitions(progressTest PRIVATE DEFLECTOMETRY_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # Reads, writes, reads and writes again every .yaml file of this directory, writing into the build directory.
 # Its tests are listed when ctest runs, so a new .yaml file is tested without rebuilding.

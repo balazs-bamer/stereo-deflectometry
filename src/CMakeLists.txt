@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21) # find_path(... NO_CACHE)
 
-project(deflectometry LANGUAGES CXX)
+project(deflectometryGui LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23) # only for our code, itom keeps its own C++17
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -255,6 +255,8 @@ add_library(deflectometryCore STATIC
     MirrorThbs.cpp
     PhaseMeasure.h
     PhaseMeasure3.h
+    Progress.h
+    Progress.cpp
     Types.h
     mathUtil.cpp
     mathUtil.h
@@ -291,22 +293,22 @@ if(DEFLECTOMETRY_USE_CALIBRATION)
     target_link_libraries(deflectometryCore PUBLIC goptical_static)
 endif()
 
-add_executable(deflectometry
-    deflectometryMain.cpp
+add_executable(deflectometryGui
+    deflectometryGui.cpp
 )
-add_dependencies(deflectometry itomProject)
+add_dependencies(deflectometryGui itomProject)
 
-target_include_directories(deflectometry PRIVATE
+target_include_directories(deflectometryGui PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${ITOM_SOURCE_DIR}/itom" # itom headers are used from the source tree, e.g. "common/addInInterface.h"
 )
 
-target_compile_definitions(deflectometry PRIVATE
+target_compile_definitions(deflectometryGui PRIVATE
     DEFLECTOMETRY_ITOM_PLUGIN_DIR="${ITOM_APP_DIR}/plugins"
     DEFLECTOMETRY_ITOM_DESIGNER_DIR="${ITOM_APP_DIR}/designer"
 )
 
-target_link_libraries(deflectometry PRIVATE
+target_link_libraries(deflectometryGui PRIVATE
     deflectometryCore
     itom::itomFigureOrganizer
     itom::addinmanager
@@ -322,6 +324,14 @@ target_link_libraries(deflectometry PRIVATE
     yaml-cpp::yaml-cpp
     cpp-logger::cpp-logger
     Threads::Threads
+)
+
+# The same experiment on the command line, without Qt and itom, for scripts and batch runs.
+add_executable(deflectometryCli
+    deflectometryCli.cpp
+)
+target_link_libraries(deflectometryCli PRIVATE
+    deflectometryCore
 )
 
 

@@ -51,12 +51,12 @@ protected:
     // cameraPositions; once calibrated, simulated or real, the centre of the entrance pupil.
     CoordinateTransform      mTransform2world;
     CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
-    // The polynomials below are functions of the pixel position, valid for the focus and f-stop of the calibration.
+    // The polynomials below are functions of the pixel position (in mm), valid for the actual focus and f-stop of the calibration.
     // The vignetting shapes the bundle of a pixel. Its backtrace ray runs in the camera frame from
-    // (entrancePupilX, entrancePupilY, 0), where the calibrated ray crosses the entrance pupil plane, through the
-    // conjugate point (conjugatePointX, conjugatePointY, conjugatePointZ), the point imaged sharply on the pixel.
     PolynomApprox            mVignettingOuter;
     PolynomApprox            mVignettingInner;
+    // (entrancePupilX, entrancePupilY, 0), where the calibrated ray crosses the entrance pupil plane, through the
+    // conjugate point (conjugatePointX, conjugatePointY, conjugatePointZ), the point imaged sharply on the pixel.
     PolynomApprox            mEntrancePupilX;
     PolynomApprox            mEntrancePupilY;
     PolynomApprox            mConjugatePointX;

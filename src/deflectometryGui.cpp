@@ -6,6 +6,7 @@
 #include "Display.h"
 #include "Mirror.h"
 #include "PhaseMeasure.h"
+#include "Progress.h"
 
 #include <yaml-cpp/yaml.h>
 
@@ -34,11 +35,15 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QProgressBar>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QString>
 #include <QTextStream>
+#include <QThread>
+#include <QTimer>
+#include <QToolButton>
 #include <QTreeView>
 #include <QVBoxLayout>
 
@@ -48,9 +53,11 @@
 
 #include <cstdlib>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <type_traits>
 #include <typeinfo>
+#include <utility>
 
 
 // Our classes live in a namespace: X11 (via Qt GUI headers) declares a global ::Display.
@@ -260,6 +267,149 @@ void saveConfiguration(QMainWindow& aWindow, const deflectometry::Deflectometry&
     }
 }
 
+
+// Runs the experiment in a worker thread and shows its progress in the status bar, with a Cancel button.
+// The GUI thread must stay free: the bar and Cancel must respond, and later the worker will drive the display and
+// the cameras, which live in the GUI thread, with blocking calls. The GUI thread must not touch the experiment
+// while isRunning(), so the caller disables File/Open and File/Save meanwhile, in aOnStateChange.
+class Runner final {
+private:
+    static constexpr int csProgressSteps    = 1000;
+    static constexpr int csPollMilliseconds = 100;
+
+    QMainWindow&                                  mWindow;
+    std::function<void(bool aRunning)>            mOnStateChange;
+    QProgressBar*                                 mProgressBar; // owned by the status bar
+    QToolButton*                                  mCancelButton;
+    QTimer                                        mTimer;       // polls mProgress, also the context of the connections
+    std::unique_ptr<deflectometry::ProgressState> mProgress;    // one per run
+    std::unique_ptr<QThread>                      mThread;
+    // Written by the worker, read after QThread::wait().
+    bool                                          mWasCancelled = false;
+    QString                                       mError;
+
+public:
+    Runner(QMainWindow& aWindow, QAction& aCancelAction, std::function<void(bool aRunning)> aOnStateChange)
+        : mWindow(aWindow)
+        , mOnStateChange(std::move(aOnStateChange))
+        , mProgressBar(new QProgressBar(&aWindow))
+        , mCancelButton(new QToolButton(&aWindow)) {
+        mProgressBar->setRange(0, csProgressSteps);
+        mProgressBar->setMaximumWidth(250);
+        mProgressBar->hide();
+        mCancelButton->setDefaultAction(&aCancelAction);
+        mCancelButton->hide();
+        aWindow.statusBar()->addPermanentWidget(mProgressBar);
+        aWindow.statusBar()->addPermanentWidget(mCancelButton);
+        QObject::connect(&mTimer, &QTimer::timeout, &mTimer, [this]() { poll(); });
+    }
+
+    // Only waits: the widgets may be gone already. Call stop() before, while the window exists.
+    ~Runner() {
+        if (isRunning()) {
+            mProgress->cancel();
+            mThread->wait();
+        }
+    }
+
+    Runner(Runner&&) = delete;
+    Runner(const Runner&) = delete;
+    void operator=(Runner&&) = delete;
+    void operator=(const Runner&) = delete;
+
+    bool isRunning() const { return mThread != nullptr; }
+
+    void start(deflectometry::Deflectometry& aExperiment) {
+        if (isRunning()) {
+            return;
+        }
+        mProgress = std::make_unique<deflectometry::ProgressState>();
+        mWasCancelled = false;
+        mError.clear();
+        mThread.reset(QThread::create([this, &aExperiment, &progress = *mProgress]() {
+            try {
+                aExperiment.run(progress);
+            }
+            catch (const deflectometry::Cancelled&) {
+                mWasCancelled = true;
+            }
+            catch (const std::exception& exception) {
+                mError = describeException(exception);
+            }
+            catch (...) {
+                mError = "Unknown exception, not derived from std::exception";
+            }
+        }));
+        // Queued, so finish() runs in the GUI thread. The context mTimer drops it if this Runner is gone.
+        QObject::connect(mThread.get(), &QThread::finished, &mTimer, [this]() { finish(); });
+        mProgressBar->setValue(0);
+        mProgressBar->show();
+        mCancelButton->show();
+        mWindow.statusBar()->showMessage("Running");
+        mThread->start();
+        mTimer.start(csPollMilliseconds);
+        mOnStateChange(true);
+    }
+
+    // The run stops at its next check.
+    void cancel() {
+        if (mProgress) {
+            mProgress->cancel();
+            mWindow.statusBar()->showMessage("Cancelling...");
+        }
+    }
+
+    // Cancels the run and waits for the worker, so the experiment can be destroyed. For shutdown.
+    void stop() {
+        if (isRunning()) {
+            mProgress->cancel();
+            endRun();
+            mWindow.statusBar()->showMessage("Run stopped");
+        }
+    }
+
+private:
+    // Waits for the worker to end, then shows the idle state.
+    void endRun() {
+        mThread->wait(); // QThread::finished comes just before the thread ends
+        mThread.reset(); // a queued finish() then finds nothing to do
+        mProgress.reset();
+        mTimer.stop();
+        mProgressBar->hide();
+        mCancelButton->hide();
+        mOnStateChange(false);
+    }
+
+    void poll() {
+        if (mProgress) {
+            mProgressBar->setValue(qRound(mProgress->getProgress() * csProgressSteps));
+            if (!mProgress->cancelled()) {
+                mWindow.statusBar()->showMessage(QString::fromStdString(mProgress->getMessage()));
+            }
+        }
+    }
+
+    void finish() {
+        if (!isRunning()) {
+            return;
+        }
+        endRun();
+        if (mWasCancelled) {
+            mWindow.statusBar()->showMessage("Run cancelled");
+        }
+        else if (!mError.isEmpty()) {
+            mWindow.statusBar()->showMessage("Run failed");
+            QMessageBox box(QMessageBox::Critical, "Run", QString("The run failed\n\n%1").arg(mError),
+                            QMessageBox::Ok, &mWindow);
+            box.setTextFormat(Qt::PlainText);
+            box.exec();
+        }
+        else {
+            mWindow.statusBar()->showMessage("Run finished");
+        }
+    }
+};
+
 } // namespace
 
 
@@ -296,27 +446,47 @@ int main(int aArgc, char* aArgv[]) {
     // Created by File/Open.
     std::unique_ptr<deflectometry::Deflectometry> experiment;
 
-    // Main menu. Run, Tools and View are still empty.
+    // Main menu. Tools and View are still empty.
     QMenu* fileMenu = window.menuBar()->addMenu("&File");
     QAction* openAction = fileMenu->addAction("&Open...");
     openAction->setShortcut(QKeySequence::Open);
     QAction* saveAction = fileMenu->addAction("&Save...");
     saveAction->setShortcut(QKeySequence::Save);
-    saveAction->setEnabled(false); // until File/Open has created an experiment
-    QObject::connect(openAction, &QAction::triggered, &window, [&window, &experiment, saveAction]() {
+    fileMenu->addSeparator();
+    QAction* quitAction = fileMenu->addAction("&Quit");
+    quitAction->setShortcut(QKeySequence::Quit);
+    QObject::connect(quitAction, &QAction::triggered, &application, &QApplication::quit);
+    QMenu* runMenu = window.menuBar()->addMenu("&Run");
+    QAction* startAction = runMenu->addAction("&Start");
+    startAction->setShortcut(Qt::Key_F5);
+    QAction* cancelAction = runMenu->addAction("&Cancel");
+    cancelAction->setShortcut(Qt::SHIFT | Qt::Key_F5);
+
+    // Save and Start need an experiment, from File/Open. The GUI thread must not touch the experiment while it runs.
+    const auto updateActions = [&experiment, openAction, saveAction, startAction, cancelAction](bool aRunning) {
+        openAction->setEnabled(!aRunning);
+        saveAction->setEnabled(experiment != nullptr && !aRunning);
+        startAction->setEnabled(experiment != nullptr && !aRunning);
+        cancelAction->setEnabled(aRunning);
+    };
+    updateActions(false);
+    Runner runner(window, *cancelAction, updateActions);
+
+    QObject::connect(openAction, &QAction::triggered, &window, [&window, &experiment, updateActions]() {
         openConfiguration(window, experiment);
-        saveAction->setEnabled(experiment != nullptr);
+        updateActions(false);
     });
     QObject::connect(saveAction, &QAction::triggered, &window, [&window, &experiment]() {
         if (experiment) {
             saveConfiguration(window, *experiment);
         }
     });
-    fileMenu->addSeparator();
-    QAction* quitAction = fileMenu->addAction("&Quit");
-    quitAction->setShortcut(QKeySequence::Quit);
-    QObject::connect(quitAction, &QAction::triggered, &application, &QApplication::quit);
-    window.menuBar()->addMenu("&Run");
+    QObject::connect(startAction, &QAction::triggered, &window, [&experiment, &runner]() {
+        if (experiment) {
+            runner.start(*experiment);
+        }
+    });
+    QObject::connect(cancelAction, &QAction::triggered, &window, [&runner]() { runner.cancel(); });
     window.menuBar()->addMenu("&Tools");
     window.menuBar()->addMenu("&View");
     QMenu* helpMenu = window.menuBar()->addMenu("&Help");
@@ -329,9 +499,10 @@ int main(int aArgc, char* aArgv[]) {
     window.show();
     const int result = application.exec();
 
-    // The experiment goes first, it may use itom plugins. Then figures showing live images release their
-    // cameras, then the plugin instances (and their dock widgets) are closed, all before the main
-    // window is destroyed.
+    // A run still going is cancelled and waited for. The experiment goes next, it may use itom plugins. Then figures
+    // showing live images release their cameras, then the plugin instances (and their dock widgets) are closed, all
+    // before the main window is destroyed.
+    runner.stop();
     experiment.reset();
     graphApi.closeAllFigures();
     ito::AddInManager::closeInstance();

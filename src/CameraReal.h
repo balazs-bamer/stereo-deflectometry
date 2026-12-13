@@ -9,6 +9,7 @@ namespace deflectometry {
 class CameraReal : public Camera {
 protected:
     static constexpr char csYamlKeyId[] = "id";
+    
     std::string mId;
 
 public:

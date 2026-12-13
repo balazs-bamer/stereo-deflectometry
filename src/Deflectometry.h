@@ -6,6 +6,7 @@
 #include "MirrorThbs.h"
 #include "Display.h"
 #include "PhaseMeasure.h"
+#include "Progress.h"
 
 #include <memory>
 
@@ -52,7 +53,9 @@ public:
     // aEmitter.good() when the document is complete.
     void exportTo(YAML::Emitter& aEmitter) const;
 
-    void run();
+    // Runs the measurement and the fit. Reports to aObserver and throws Cancelled when it asks to stop.
+    // Blocks until done, so a GUI must call it from a worker thread. Calls from other threads must wait meanwhile.
+    void run(Observer& aObserver);
 };
 
 } // namespace deflectometry
