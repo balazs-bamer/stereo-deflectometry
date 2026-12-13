@@ -8,12 +8,17 @@ namespace deflectometry {
 
 class DisplayReal : public Display {
 public:
-    DisplayReal(YAML::Node const& aNode, Noise const& aNoise) : Display(aNode, aNoise) {}
+    DisplayReal(YAML::Node const& aNode, Noise const& aNoise) : Display(aNode, aNoise) {
+        if(aNode.contains(csYamlKeySimulated)) {
+            throw YAML::RepresentationException(aNode[csYamlKeySimulated].Mark(), "Display: simulated is only permitted in simulation");
+        }
+        else {} // nothing to do
+    }
 
     Values      getPixels(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
     Locations2d getLocations(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
-    void        renderFringes(double const aFrequency, double const aPhase, bool const aAlongX) override {
-        Display::renderFringes(aFrequency, aPhase, aAlongX);
+    void        renderFringes(double const aFrequency, double const aPhase, bool const aWaveAlongX) override {
+        Display::renderFringes(aFrequency, aPhase, aWaveAlongX);
         // TODO show mContent on the screen
     }
     void        renderCameraCalibrationSpot(double const aWorldX, double const aWorldY, double const aRadius) override {} // TODO

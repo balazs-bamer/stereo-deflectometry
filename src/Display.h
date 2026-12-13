@@ -17,14 +17,17 @@ namespace deflectometry {
 // The origin is at the middle of the screen. This is a right-handed frame (x × y = z).
 class Display : public Device {
 protected:
+    static constexpr char csYamlKeySimulated[]        = "simulated";  // read by DisplayFit, only in simulation
     static constexpr char csYamlKeySurfaceDeviation[] = "surfaceDeviation";
     static constexpr char csYamlKeyGammaCorrection[]  = "gammaCorrection";
     static constexpr char csYamlKeyLuminanceFalloff[] = "luminanceFalloff";
 
     Noise const&  mNoise;
-    PolynomApprox mSurfaceDeviation;
-    PolynomApprox mGammaCorrection;
-    PolynomApprox mLuminanceFalloff;
+    // Applied on the seen values to compensate the defects, from the calibration node. mCalibrated tells if it was
+    // read. The defects to simulate are in DisplayFit.
+    PolynomApprox mCorrectingSurfaceDeviation;
+    PolynomApprox mCorrectingGammaCorrection;
+    PolynomApprox mCorrectingLuminanceFalloff;
 
     // What the display shows: the intended relative luminance 0..1 of each pixel, CV_64FC1, mHeight rows and mWidth
     // columns. Gamma pre-compensation and quantization belong to the code that puts it on the real screen.
@@ -55,6 +58,14 @@ public:
     virtual void        renderGammaCalibrationPattern() = 0;
     virtual void        renderLuminanceFalloffCalibrationPattern() = 0;
     virtual void        renderSurfaceDeviationCalibrationPattern() = 0;
+
+protected:
+    // The simulated node, read by DisplayFit, and the calibration node hold the same functions, read and written by
+    // these.
+    static void readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDeviation,
+                              PolynomApprox& aGammaCorrection, PolynomApprox& aLuminanceFalloff);
+    static void exportFunctions(YAML::Emitter& aEmitter, PolynomApprox const& aSurfaceDeviation,
+                                PolynomApprox const& aGammaCorrection, PolynomApprox const& aLuminanceFalloff);
 };
 
 } // namespace deflectometry

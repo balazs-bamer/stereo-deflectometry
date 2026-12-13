@@ -152,7 +152,7 @@ private:
   mutable std::vector<std::vector<double>> mActualPowers;           // Just to avoid re-allocating it for each evaluation.
 
 public:
-  PolynomApprox() : mTotalCoeffCount(0u) {}
+  PolynomApprox() : mTotalCoeffCount(0u), mVariableCount(0u) {}
   PolynomApprox(uint32_t const aSampleCount, double const * const aSamplesY, std::initializer_list<Var> aVarsX);
 
   PolynomApprox(std::vector<double> const& aSamplesY, std::initializer_list<Var> aVarsX) : PolynomApprox(aSamplesY.size(), aSamplesY.data(), aVarsX) {}

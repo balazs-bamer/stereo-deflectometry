@@ -13,6 +13,8 @@
 
 #include <opencv2/core/mat.hpp>
 
+#include <limits>
+
 
 namespace deflectometry {
 
@@ -29,6 +31,8 @@ namespace deflectometry {
 class Camera : public Device {
 protected:
     static constexpr char csYamlKeyDcvb[]                = "directCalibrationViewBand";
+    static constexpr char csYamlKeyFstop[]               = "fStop";
+    static constexpr char csYamlKeySimulated[]           = "simulated";  // read by CameraFit, only in simulation
     static constexpr char csYamlKeyVignetting[]          = "vignetting";
     static constexpr char csYamlKeyOuter[]               = "outer";
     static constexpr char csYamlKeyInner[]               = "inner";
@@ -46,7 +50,9 @@ protected:
     MirrorThbs&              mMirrorFit;
     Display&                 mDisplay;
     // ratio of upper band of CCD with definitely no view of the mirror.
-    double                   mDirectCalibrationViewBand = 0.3;  
+    double                   mDirectCalibrationViewBand = 0.3;
+    // The f-stop set on the lens for the calibration and the experiment: NaN if missing, and then not written.
+    double                   mFstop = std::numeric_limits<double>::quiet_NaN();
     // The origin of the camera frame, the camera location: in simulation before calibration the sensor centre, as in
     // cameraPositions; once calibrated, simulated or real, the centre of the entrance pupil.
     CoordinateTransform      mTransform2world;

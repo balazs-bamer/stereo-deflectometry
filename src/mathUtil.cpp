@@ -71,7 +71,7 @@ PolynomApprox::PolynomApprox(uint32_t const aSampleCount, double const * const a
   mRrmsError = (desireds > 0.0 ? std::sqrt(diffs / desireds / aSampleCount) : 0.0);
 }
 
-PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u) {
+PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u), mVariableCount(0u) {
   if(!aNode.IsDefined()) {  // has no position in the input
     throw YAML::RepresentationException(aNode.Mark(), "PolynomApprox: the node doesn't exist, check the key leading to it");
   }

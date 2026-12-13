@@ -1,6 +1,8 @@
 #include "Camera.h"
 #include "yamlHelpers.h"
 
+#include <cmath>
+
 namespace deflectometry {
 
 Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay)
@@ -11,6 +13,15 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
     , mDisplay(aDisplay) {
     updateTransform2mirror();  // mTransform2world is still the identity here
     mDirectCalibrationViewBand = YAML::requireKey(aNode, csYamlKeyDcvb).as<double>();
+    if(aNode.contains(csYamlKeyFstop)) {
+        YAML::Node const nodeFstop = aNode[csYamlKeyFstop];
+        mFstop = nodeFstop.as<double>();
+        if(!(std::isfinite(mFstop) && mFstop > 0.)) {
+            throw YAML::RepresentationException(nodeFstop.Mark(), "Camera: fStop must be positive");
+        }
+        else {} // nothing to do
+    }
+    else {} // nothing to do
     if(aNode.contains(csYamlKeyCalibration)) {
         auto const nodeCalibration         = aNode[csYamlKeyCalibration];
         auto const nodeVignetting          = YAML::requireKey(nodeCalibration, csYamlKeyVignetting);
@@ -61,6 +72,10 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
 void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     aEmitter << YAML::Key << csYamlKeyDcvb << YAML::Value << YAML::exactPrecision() << mDirectCalibrationViewBand;
+    if(!std::isnan(mFstop)) {
+        aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
+    }
+    else {} // nothing to do
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyVignetting << YAML::Value << YAML::BeginMap
