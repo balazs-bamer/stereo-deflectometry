@@ -18,7 +18,7 @@ protected:
 
     uint32_t mWidth;
     uint32_t mHeight;
-    double   mPixelSize;
+    double   mPixelSize; // mm
     uint32_t mBitDepth;  // bits per pixel of the camera image, or per colour channel of the display, 1..16
     bool     mCalibrated = false;
 

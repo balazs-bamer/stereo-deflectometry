@@ -47,6 +47,7 @@ private:
     // Images showing the experiment with the display fully black. To be substracted from each measurement image.
     ActualBlackImages                       mActualBlackImages;
     // Only in simulation, required there: the ambient light of each camera position.
+    // Relative to display white.
     Doubles                                 mAmbientLights;
 
 public:

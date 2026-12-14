@@ -12,6 +12,7 @@
 
 namespace deflectometry {
 
+// TODO define
 // Decoding result of one camera. Every map has the camera resolution.
 struct PhaseMap {
     cv::Mat screen;     // CV_64FC2: display pixel position (u, v) seen by each camera pixel

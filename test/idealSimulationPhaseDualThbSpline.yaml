@@ -37,8 +37,7 @@ camera:
       - {roc: 7.0745044, radius: 3.63648472, thickness: 1.98582584, material: {type: AbbeVd, n_d: 1.62377, V_d: 56.8998}}
       - {roc: -11.7213352, radius: 3.63648472, thickness: 21.1699989}
   calibration:  # ideal: no vignetting, no distortion, flat field of focus, no blur
-    # Variables of every polynomial: x right and y down in the image, in mm on the sensor from the image centre.
-    vignetting:  # 1: nothing is vignetted.
+    vignetting:
       outer:
         degrees: [0, 0]
         xMins: [-4.2228, -3.5328]
@@ -124,7 +123,7 @@ display:
       spanOriginals: [923.388887, 519.195732]
       coefficients: [0]
       rrmsError: 0
-    transferFunction:  # variable: commanded intensity from 0 to 1. The identity: linear.
+    transferFunction:
       degrees: [1]
       xMins: [0]
       spanOriginals: [1]
@@ -143,7 +142,7 @@ display:
       spanOriginals: [923.388887, 519.195732]
       coefficients: [0]
       rrmsError: 0
-    transferFunction:  # variable: commanded intensity from 0 to 1. The identity: linear.
+    transferFunction:
       degrees: [1]
       xMins: [0]
       spanOriginals: [1]

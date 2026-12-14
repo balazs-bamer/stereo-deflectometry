@@ -62,7 +62,7 @@ protected:
     Display&                 mDisplay;
     // ratio of upper band of CCD with definitely no view of the mirror.
     double                   mDirectCalibrationViewBand = 0.3;
-    // The f-stop set on the lens for the calibration and the experiment: NaN if missing, and then not written.
+    // The f-stop set on the lens for the calibration and the experiment:
     double                   mFstop = std::numeric_limits<double>::quiet_NaN();
     // Only simulation uses these two, for real they are only documentation.
     // The camera signal of the display white seen via the mirror, without vignetting, as a fraction of full scale.
@@ -73,7 +73,7 @@ protected:
     // cameraPositions; once calibrated, simulated or real, the centre of the entrance pupil.
     CoordinateTransform      mTransform2world;
     CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
-    // The polynomials below are functions of the pixel position (in mm), valid for the actual focus and f-stop of the calibration.
+    // The polynomials below are valid for the actual focus and f-stop of the calibration.
     // Here the two 2-variable polynomials draw the outer and inner limit of the entrance pupil
     // with one variable the radial start on the sensor, the other variable the tangential
     // displacement along the entrance pupil.
@@ -91,6 +91,7 @@ protected:
     PolynomApprox            mConjugatePointX;
     PolynomApprox            mConjugatePointY;
     PolynomApprox            mConjugatePointZ;
+    // Both the PSF's Gaussian σ, in mm on the sensor
     double                   mSpreadMiddle   = 0.;  // blur in the middle of the image
     double                   mSpreadLongEdge = 0.;  // blur at the long edge of the image
     double                   mAmbientLight;

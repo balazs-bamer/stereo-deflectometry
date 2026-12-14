@@ -81,10 +81,6 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
 void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     aEmitter << YAML::Key << csYamlKeyDcvb << YAML::Value << YAML::exactPrecision() << mDirectCalibrationViewBand;
-    if(!std::isnan(mFstop)) {
-        aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
-    }
-    else {} // nothing to do
     aEmitter << YAML::Key << csYamlKeyGain     << YAML::Value << YAML::exactPrecision() << mExposureGain
              << YAML::Key << csYamlKeyFullWell << YAML::Value << YAML::exactPrecision() << mFullWell;
     if(mCalibrated) {

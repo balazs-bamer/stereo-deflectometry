@@ -27,7 +27,7 @@ using CameraPositions   = std::array<CoordinateTransform, gsCameraPositionCount>
 using ActualBlackImages = std::array<cv::Mat, gsCameraPositionCount>;
 using Doubles           = std::array<double, gsCameraPositionCount>;
 
-// A batch of rays in world coordinates. Column i belongs to ray i, directions are unit vectors.
+// A batch of rays in any coordinates. Column i belongs to ray i, directions are unit vectors.
 // If profiling later shows the vector math matters, switch Ray.h to
 // Eigen::Matrix<double, 3, Eigen::Dynamic, Eigen::RowMajor>. That is SoA in memory but keeps
 // the 3×N interface (col(i), row(k), middleCols), so nothing else in the code changes. The cost

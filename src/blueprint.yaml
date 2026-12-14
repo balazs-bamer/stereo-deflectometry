@@ -157,7 +157,7 @@ display:
       spanOriginals: [9.5]
       coefficients: [0.6218853253555481, -0.2953954683818688, 0.07015114125832998, -0.011107533054440004, 0.0013337573720136825, -0.00012647965158025035]
       rrmsError: 1.991413248718523e-08
-  calibration:  # These are functions applied on the seen values to compensate defects.
+  calibration:
     date: 2026-12-05T18:49:57+01:00
     surfaceDeviation:
       degrees: [4, 2]
