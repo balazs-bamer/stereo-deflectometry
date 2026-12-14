@@ -24,6 +24,7 @@ private:
     static constexpr char csPhaseMeasureTypeDual[]   = "dual";
     static constexpr char csYamlKeyCamera[]          = "camera";
     static constexpr char csYamlKeyCameraPositions[] = "cameraPositions";
+    static constexpr char csYamlKeyAmbientLight[]    = "ambientLight";
     static constexpr char csYamlKeyMirrorPosition[]  = "mirrorPosition";
     static constexpr char csYamlKeyMirror[]          = "mirror";
     static constexpr char csYamlKeyReference[]       = "reference";
@@ -45,6 +46,8 @@ private:
     bool                                    mHasCameraPositions = false;  // read, so they are written back
     // Images showing the experiment with the display fully black. To be substracted from each measurement image.
     ActualBlackImages                       mActualBlackImages;
+    // Only in simulation, required there: the ambient light of each camera position.
+    Doubles                                 mAmbientLights;
 
 public:
     Deflectometry(YAML::Node const& aNode);

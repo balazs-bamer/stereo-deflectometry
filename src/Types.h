@@ -25,6 +25,7 @@ constexpr uint32_t gsCameraPositionCount = 2u;
 
 using CameraPositions   = std::array<CoordinateTransform, gsCameraPositionCount>;
 using ActualBlackImages = std::array<cv::Mat, gsCameraPositionCount>;
+using Doubles           = std::array<double, gsCameraPositionCount>;
 
 // A batch of rays in world coordinates. Column i belongs to ray i, directions are unit vectors.
 // If profiling later shows the vector math matters, switch Ray.h to

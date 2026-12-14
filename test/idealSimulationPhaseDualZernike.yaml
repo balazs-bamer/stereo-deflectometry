@@ -86,6 +86,7 @@ cameraPositions:  # symmetric to the vertical plane x = 0 through the mirror and
     direction: [0.18702597597397044, 0.5785411967628543, 0.7939215124678183]  # toward [0, -25.2, -550], 10 mm above the mirror centre
   - location: [99.6, -333.3, -972.8]
     direction: [-0.18702597597397044, 0.5785411967628543, 0.7939215124678183]
+ambientLight: [0.01, 0.02]  # for each camera position, only in simulation
 mirrorPosition:  # the vertex, 550 mm in front of the screen
   location: [0, -15.2, -550]
   direction: [0, -0.9524058348885578, 0.30483294715340276]  # the normal at the vertex: facing up, tilted 17.7 degrees toward the screen

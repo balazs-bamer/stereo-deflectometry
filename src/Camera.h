@@ -86,6 +86,7 @@ protected:
     PolynomApprox            mConjugatePointZ;
     double                   mSpreadMiddle   = 0.;  // blur in the middle of the image
     double                   mSpreadLongEdge = 0.;  // blur at the long edge of the image
+    double                   mAmbientLight;
 
 public:
     Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay);
@@ -95,6 +96,8 @@ public:
     Camera(const Camera&) = delete;
     void operator=(Camera&&) = delete;
     void operator=(const Camera&) = delete;
+
+    void setAmbientLight(double const aAmbientLight) { mAmbientLight = aAmbientLight; }
 
     void exportEntries(YAML::Emitter& aEmitter) const override;
 

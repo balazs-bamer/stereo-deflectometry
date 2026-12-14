@@ -87,6 +87,8 @@ cameraPositions:
     direction: [-1, 0, 0] # in world coordinates, vector showing the direction of the camera, roll is 0.
   - location: [0, 10, 0] # in world coordinates, the sensor centre
     direction: [0, -1, 0] # in world coordinates, vector showing the direction of the camera, roll is 0.
+# only in simulation: the ambient light for each camera position
+ambientLight: [0.01, 0.02]
 # Needed exactly initially, approximately later.
 mirrorPosition:
   location: [5, 5, 0] # in world coordinates

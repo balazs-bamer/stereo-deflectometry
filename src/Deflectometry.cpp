@@ -14,9 +14,11 @@
 
 #include "yamlHelpers.h"
 
+#include <cmath>
 #include <stdexcept>
 #include <thread>
 #include <chrono>
+#include <vector>
 
 
 using namespace std::chrono_literals;
@@ -114,6 +116,29 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     }
     else {} // nothing to do
 
+    YAML::Node const nodeAmbientLight = aNode[csYamlKeyAmbientLight];
+    if(mSimulation) {
+        if(!nodeAmbientLight) {
+            throw YAML::RepresentationException(aNode.Mark(), "Missing ambient light.");
+        }
+        else {} // nothing to do
+        if(!nodeAmbientLight.IsSequence() || nodeAmbientLight.size() != gsCameraPositionCount) {
+            throw YAML::RepresentationException(nodeAmbientLight.Mark(), "Invalid or missing ambient light.");
+        }
+        else {} // nothing to do
+        for(uint32_t i = 0u; i < gsCameraPositionCount; ++i) {
+            mAmbientLights[i] = nodeAmbientLight[i].as<double>();
+            if(!std::isfinite(mAmbientLights[i]) || mAmbientLights[i] < 0.) {
+                throw YAML::RepresentationException(nodeAmbientLight[i].Mark(), "Ambient light must be finite and non-negative.");
+            }
+            else {} // nothing to do
+        }
+    }
+    else if(nodeAmbientLight) {
+        throw YAML::RepresentationException(nodeAmbientLight.Mark(), "Ambient light can't be set for real measurement.");
+    }
+    else {} // nothing to do
+
     CoordinateTransform mirrorPosition(requireKey(aNode, csYamlKeyMirrorPosition));
     mMirrorFit->setTransform2world(mirrorPosition);
     if(mMirrorRef) {
@@ -171,6 +196,11 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
             position.exportTo(aEmitter);
         }
         aEmitter << YAML::EndSeq;
+    }
+    else {} // nothing to do
+    if(mSimulation) {
+        aEmitter << YAML::Key << csYamlKeyAmbientLight << YAML::Value << YAML::Flow << YAML::exactPrecision()
+                 << std::vector<double>(mAmbientLights.begin(), mAmbientLights.end());
     }
     else {} // nothing to do
     aEmitter << YAML::Key << csYamlKeyMirrorPosition << YAML::Value;
