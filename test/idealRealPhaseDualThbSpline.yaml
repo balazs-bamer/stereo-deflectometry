@@ -21,6 +21,8 @@ camera:
   bitDepth: 12
   directCalibrationViewBand: 0.3  # the mirror starts at 34.0 % of the image height, the screen's bottom edge is at 13.5-27.9 %
   fStop: 3.45  # the f-stop of the calibration and the experiment.
+  gain: 0.8  # display white via the mirror, without vignetting, as a fraction of full scale. Only simulation uses it, for real only documentation.
+  fullWell: 10000  # the full-well capacity in electrons, it sets the shot noise. Only simulation uses it, for real only documentation.
   calibration:  # ideal: no vignetting, no distortion, flat field of focus, no blur
     # Variables of every polynomial: x right and y down in the image, in mm on the sensor from the image centre.
     vignetting:  # 1: nothing is vignetted.

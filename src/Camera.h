@@ -41,6 +41,8 @@ class Camera : public Device {
 protected:
     static constexpr char csYamlKeyDcvb[]                = "directCalibrationViewBand";
     static constexpr char csYamlKeyFstop[]               = "fStop";
+    static constexpr char csYamlKeyGain[]                = "gain";
+    static constexpr char csYamlKeyFullWell[]            = "fullWell";
     static constexpr char csYamlKeySimulated[]           = "simulated";  // read by CameraFit, only in simulation
     static constexpr char csYamlKeyVignetting[]          = "vignetting";
     static constexpr char csYamlKeyOuter[]               = "outer";
@@ -62,6 +64,11 @@ protected:
     double                   mDirectCalibrationViewBand = 0.3;
     // The f-stop set on the lens for the calibration and the experiment: NaN if missing, and then not written.
     double                   mFstop = std::numeric_limits<double>::quiet_NaN();
+    // Only simulation uses these two, for real they are only documentation.
+    // The camera signal of the display white seen via the mirror, without vignetting, as a fraction of full scale.
+    double                   mExposureGain;
+    // The full-well capacity in electrons, it sets the shot noise. Used only for simulation.
+    double                   mFullWell;
     // The origin of the camera frame, the camera location: in simulation before calibration the sensor centre, as in
     // cameraPositions; once calibrated, simulated or real, the centre of the entrance pupil.
     CoordinateTransform      mTransform2world;

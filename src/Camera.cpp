@@ -13,13 +13,22 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
     , mDisplay(aDisplay) {
     updateTransform2mirror();  // mTransform2world is still the identity here
     mDirectCalibrationViewBand = YAML::requireKey(aNode, csYamlKeyDcvb).as<double>();
-    if(aNode.contains(csYamlKeyFstop)) {
-        YAML::Node const nodeFstop = aNode[csYamlKeyFstop];
-        mFstop = nodeFstop.as<double>();
-        if(!(std::isfinite(mFstop) && mFstop > 0.)) {
-            throw YAML::RepresentationException(nodeFstop.Mark(), "Camera: fStop must be positive");
-        }
-        else {} // nothing to do
+    YAML::Node const nodeFstop = YAML::requireKey(aNode, csYamlKeyFstop);
+    mFstop = nodeFstop.as<double>();
+    if(!(std::isfinite(mFstop) && mFstop > 0.)) {
+        throw YAML::RepresentationException(nodeFstop.Mark(), "Camera: fStop must be positive");
+    }
+    else {} // nothing to do
+    auto const nodeGain = YAML::requireKey(aNode, csYamlKeyGain);
+    mExposureGain = nodeGain.as<double>();
+    if(!(std::isfinite(mExposureGain) && mExposureGain > 0.)) {
+        throw YAML::RepresentationException(nodeGain.Mark(), "Camera: gain must be positive");
+    }
+    else {} // nothing to do
+    auto const nodeFullWell = YAML::requireKey(aNode, csYamlKeyFullWell);
+    mFullWell = nodeFullWell.as<double>();
+    if(!(std::isfinite(mFullWell) && mFullWell > 0.)) {
+        throw YAML::RepresentationException(nodeFullWell.Mark(), "Camera: fullWell must be positive");
     }
     else {} // nothing to do
     if(aNode.contains(csYamlKeyCalibration)) {
@@ -76,6 +85,8 @@ void Camera::exportEntries(YAML::Emitter& aEmitter) const {
         aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
     }
     else {} // nothing to do
+    aEmitter << YAML::Key << csYamlKeyGain     << YAML::Value << YAML::exactPrecision() << mExposureGain
+             << YAML::Key << csYamlKeyFullWell << YAML::Value << YAML::exactPrecision() << mFullWell;
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyVignetting << YAML::Value << YAML::BeginMap
