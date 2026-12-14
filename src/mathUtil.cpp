@@ -124,6 +124,28 @@ PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u), mV
   }
 }
 
+PolynomApprox PolynomApprox::constant(uint32_t const aVariableCount, double const aValue) {
+  if(aVariableCount == 0u) {
+    throw std::invalid_argument("PolynomApprox::constant: at least one variable is needed");
+  }
+  else {} // nothing to do
+  PolynomApprox result;
+  result.mTotalCoeffCount = 1u;
+  result.mVariableCount   = aVariableCount;
+  for(uint32_t i = 0u; i < aVariableCount; ++i) {
+    // The fields as the YAML constructor derives them. A span of 1 keeps normalize() finite, degree 0 ignores it.
+    result.mDegrees.push_back(0u);
+    result.mXmins.push_back(0.0);
+    result.mSpanOriginals.push_back(1.0);
+    result.mCumulativeCoeffCounts.push_back(1u);
+    result.mActualExponents.push_back(0u);
+    result.mActualPowers.emplace_back(1u, 0.0);
+  }
+  result.mCoefficients = Eigen::VectorXd::Constant(1, aValue);
+  result.mRrmsError    = 0.0;
+  return result;
+}
+
 double PolynomApprox::eval(std::vector<double> const& aVariables) const {
   if(aVariables.size() != mVariableCount) {
     throw std::invalid_argument("eval: variable count mismatch.");

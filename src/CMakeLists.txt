@@ -249,6 +249,7 @@ add_library(deflectometryCore STATIC
     Display.cpp
     DisplayReal.h
     DisplaySimulated.h
+    DisplaySimulated.cpp
     LinearAlgebra.h
     Mirror.h
     MirrorThbs.h

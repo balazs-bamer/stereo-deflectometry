@@ -102,7 +102,7 @@ display:
       spanOriginals: [923.388887, 519.195732]
       coefficients: [0]
       rrmsError: 0
-    gammaCorrection:  # variable: commanded intensity from 0 to 1. The identity: linear.
+    transferFunction:  # variable: commanded intensity from 0 to 1. The identity: linear.
       degrees: [1]
       xMins: [0]
       spanOriginals: [1]
@@ -121,7 +121,7 @@ display:
       spanOriginals: [923.388887, 519.195732]
       coefficients: [0]
       rrmsError: 0
-    gammaCorrection:  # variable: commanded intensity from 0 to 1. The identity: linear.
+    transferFunction:  # variable: commanded intensity from 0 to 1. The identity: linear.
       degrees: [1]
       xMins: [0]
       spanOriginals: [1]

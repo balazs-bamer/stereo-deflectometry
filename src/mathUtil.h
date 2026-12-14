@@ -163,6 +163,10 @@ public:
   // for a missing node or key, or sizes that don't fit together. yaml-cpp's own exceptions report wrong value types.
   explicit PolynomApprox(YAML::Node const& aNode);
 
+  // The constant aValue as a function of aVariableCount variables: degree 0 in each, so it needs no samples.
+  // Throws std::invalid_argument if aVariableCount is 0.
+  static PolynomApprox constant(uint32_t const aVariableCount, double const aValue);
+
   PolynomApprox(PolynomApprox const&) = default;
   PolynomApprox(PolynomApprox &&) = default;
   PolynomApprox& operator=(PolynomApprox const&) = default;

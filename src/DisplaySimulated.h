@@ -8,10 +8,11 @@ namespace deflectometry {
 
 class DisplaySimulated : public Display {
 protected:
-    // The defects to simulate, from the simulated node of the display. DisplayReal rejects that node, so these are only
-    // set in simulation, and only if the node is there: they have no variables otherwise.
-    PolynomApprox mSimulatedSurfaceDeviation;
-    PolynomApprox mSimulatedGammaCorrection;
+    // The defects to simulate,
+    PolynomApprox mSimulatedSurfaceDeviation(std::vector<double>(1u, 0.0), {
+        PolynomApprox::Var(std::vector<double>(1u, 0.0), 0u),
+        PolynomApprox::Var(std::vector<double>(1u, 0.0), 0u)});
+    PolynomApprox mSimulatedTransferFunction;
     PolynomApprox mSimulatedLuminanceFalloff;
     bool          mSimulatedRead = false;
 

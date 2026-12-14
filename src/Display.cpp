@@ -13,7 +13,7 @@ Display::Display(YAML::Node const& aNode, Noise const& aNoise) : Device(aNode), 
     else {} // nothing to do
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {
-        readFunctions(aNode[csYamlKeyCalibration], mCorrectingSurfaceDeviation, mCorrectingGammaCorrection, mCorrectingLuminanceFalloff);
+        readFunctions(aNode[csYamlKeyCalibration], mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
         mCalibrated = true;
     }
     else {} // nothing to do
@@ -23,25 +23,25 @@ void Display::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap;
-        exportFunctions(aEmitter, mCorrectingSurfaceDeviation, mCorrectingGammaCorrection, mCorrectingLuminanceFalloff);
+        exportFunctions(aEmitter, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
         aEmitter << YAML::EndMap;
     }
     else {} // nothing to do
 }
 
-void Display::readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDeviation, PolynomApprox& aGammaCorrection,
+void Display::readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDeviation, PolynomApprox& aTransferFunction,
                             PolynomApprox& aLuminanceFalloff) {
     auto const nodeSurfaceDeviation = YAML::requireKey(aNode, csYamlKeySurfaceDeviation);
-    auto const nodeGammaCorrection  = YAML::requireKey(aNode, csYamlKeyGammaCorrection);
+    auto const nodeTransferFunction  = YAML::requireKey(aNode, csYamlKeyTransferFunction);
     auto const nodeLuminanceFalloff = YAML::requireKey(aNode, csYamlKeyLuminanceFalloff);
     aSurfaceDeviation = PolynomApprox(nodeSurfaceDeviation);
-    aGammaCorrection  = PolynomApprox(nodeGammaCorrection);
+    aTransferFunction  = PolynomApprox(nodeTransferFunction);
     aLuminanceFalloff = PolynomApprox(nodeLuminanceFalloff);
     if(aSurfaceDeviation.getVariableCount() != 2u) {
         throw YAML::RepresentationException(nodeSurfaceDeviation.Mark(), "Display: surfaceDeviation must have two variables");
     }
-    else if(aGammaCorrection.getVariableCount() != 1u) {
-        throw YAML::RepresentationException(nodeGammaCorrection.Mark(), "Display: gammaCorrection must have one variable");
+    else if(aTransferFunction.getVariableCount() != 1u) {
+        throw YAML::RepresentationException(nodeTransferFunction.Mark(), "Display: transferFunction must have one variable");
     }
     else if(aLuminanceFalloff.getVariableCount() != 1u) {
         throw YAML::RepresentationException(nodeLuminanceFalloff.Mark(), "Display: luminanceFalloff must have one variable");
@@ -50,11 +50,11 @@ void Display::readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDevi
 }
 
 void Display::exportFunctions(YAML::Emitter& aEmitter, PolynomApprox const& aSurfaceDeviation,
-                              PolynomApprox const& aGammaCorrection, PolynomApprox const& aLuminanceFalloff) {
+                              PolynomApprox const& aTransferFunction, PolynomApprox const& aLuminanceFalloff) {
     aEmitter << YAML::Key << csYamlKeySurfaceDeviation << YAML::Value;
     aSurfaceDeviation.exportTo(aEmitter);
-    aEmitter << YAML::Key << csYamlKeyGammaCorrection << YAML::Value;
-    aGammaCorrection.exportTo(aEmitter);
+    aEmitter << YAML::Key << csYamlKeyTransferFunction << YAML::Value;
+    aTransferFunction.exportTo(aEmitter);
     aEmitter << YAML::Key << csYamlKeyLuminanceFalloff << YAML::Value;
     aLuminanceFalloff.exportTo(aEmitter);
 }

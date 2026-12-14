@@ -7,7 +7,7 @@ DisplaySimulated::DisplaySimulated(YAML::Node const& aNode, Noise const& aNoise)
     if(aNode.contains(Display::csYamlKeySimulated)) {
         mSimulatedRead = true;
         Display::readFunctions(aNode[Display::csYamlKeySimulated], mSimulatedSurfaceDeviation,
-                               mSimulatedGammaCorrection, mSimulatedLuminanceFalloff);
+                               mSimulatedTransferFunction, mSimulatedLuminanceFalloff);
     }
     else {} // nothing to do
 }
@@ -16,7 +16,7 @@ void DisplaySimulated::exportEntries(YAML::Emitter& aEmitter) const {
     Display::exportEntries(aEmitter);
     if(mSimulatedRead) {
         aEmitter << YAML::Key << Display::csYamlKeySimulated << YAML::Value << YAML::BeginMap;
-        Display::exportFunctions(aEmitter, mSimulatedSurfaceDeviation, mSimulatedGammaCorrection,
+        Display::exportFunctions(aEmitter, mSimulatedSurfaceDeviation, mSimulatedTransferFunction,
                                  mSimulatedLuminanceFalloff);
         aEmitter << YAML::EndMap;
     }
