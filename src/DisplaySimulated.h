@@ -8,19 +8,21 @@ namespace deflectometry {
 
 class DisplaySimulated : public Display {
 protected:
-    // The defects to simulate,
-    PolynomApprox mSimulatedSurfaceDeviation(std::vector<double>(1u, 0.0), {
-        PolynomApprox::Var(std::vector<double>(1u, 0.0), 0u),
-        PolynomApprox::Var(std::vector<double>(1u, 0.0), 0u)});
-    PolynomApprox mSimulatedTransferFunction;
-    PolynomApprox mSimulatedLuminanceFalloff;
+    // The defects to simulate, all ideal by default.
+    // This will be the screen surface to test the hit against.
+    PolynomApprox mSimulatedSurfaceDeviation{ {0.0}, {
+        PolynomApprox::Var({0.0}, 0u),
+        PolynomApprox::Var({0.0}, 0u)}};
+    // These 2 will be applied in getPixels()
+    PolynomApprox mSimulatedTransferFunction{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
+    PolynomApprox mSimulatedLuminanceFalloff{ {1.0}, {PolynomApprox::Var({0.0}, 0u)}};
     bool          mSimulatedRead = false;
 
 public:
     DisplaySimulated(YAML::Node const& aNode, Noise const& aNoise);
     virtual ~DisplaySimulated() = default;
 
-    Values      getPixels(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
+    Values      getPixels(Rays const& aRaysInWorldSpace) const { return {}; } // TODO
     Locations2d getLocations(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
     void        renderCameraCalibrationSpot(double const aWorldX, double const aWorldY, double const aRadius) override {} // TODO
     void        renderGammaCalibrationPattern() override {} // TODO

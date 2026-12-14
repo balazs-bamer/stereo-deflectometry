@@ -16,7 +16,6 @@ public:
     }
     virtual ~DisplayReal() = default;
 
-    Values      getPixels(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
     Locations2d getLocations(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
     void        renderFringes(double const aFrequency, double const aPhase, bool const aWaveAlongX) override {
         Display::renderFringes(aFrequency, aPhase, aWaveAlongX);
