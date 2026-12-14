@@ -17,6 +17,7 @@ namespace deflectometry {
 // apply mCorrectingTransferFunction (pre-compensation)
 // quantization to mBitDepth (simulation) or *=(2^mBitDepth-1) (real)
 // apply mSimulatedTransferFunction !only in simulation!
+// add mBlackLevel                  !only in simulation!
 // *= mSimulatedLuminanceFalloff    !only in simulation!
 
 // The world coordinate system is tied to the display,

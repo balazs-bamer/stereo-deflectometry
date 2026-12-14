@@ -8,6 +8,8 @@ namespace deflectometry {
 
 class DisplaySimulated : public Display {
 protected:
+    static constexpr char csYamlKeyBlackLevel[] = "blackLevel";
+
     // The defects to simulate, all ideal by default.
     // This will be the screen surface to test the hit against.
     // Variables and result in world coordinates X, Y | Z
@@ -19,6 +21,8 @@ protected:
     PolynomApprox mSimulatedTransferFunction{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
     // input is the incidence [0 : pi/2], output is a factor in [0 : 1]
     PolynomApprox mSimulatedLuminanceFalloff{ {1.0}, {PolynomApprox::Var({0.0}, 0u)}};
+    // Added to the output of mSimulatedTransferFunction, relative to display white: 1 / contrast ratio, in [0 : 1).
+    double        mBlackLevel = 0.;
     bool          mSimulatedRead = false;
 
 public:

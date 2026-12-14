@@ -139,6 +139,7 @@ display:
   bitDepth: 8  # bits per colour channel the display shows
   # Must be present during deflectometry.
   simulated:  # These are functions describing the defects to be simulated.
+    blackLevel: 0.001  # added to the transferFunction output, relative to display white: 1 / contrast ratio, here 1000:1.
     surfaceDeviation:
       degrees: [4, 2]
       xMins: [0, -1]

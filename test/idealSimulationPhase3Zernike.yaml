@@ -100,6 +100,7 @@ display:
   pixelSize: 0.481182327788
   bitDepth: 8
   simulated:  # ideal: flat, linear, uniform. The defects of the screen to simulate.
+    blackLevel: 0  # added to the transferFunction output, relative to display white: 1 / contrast ratio. 0: ideal.
     surfaceDeviation:  # variables: world x and y on the screen. 0: flat.
       degrees: [0, 0]
       xMins: [-461.694444, -259.597866]
