@@ -6,6 +6,7 @@
 
 namespace deflectometry {
 
+// TODO turn off display light sensor
 class DisplayReal : public Display {
 public:
     DisplayReal(YAML::Node const& aNode, Noise const& aNoise) : Display(aNode, aNoise) {

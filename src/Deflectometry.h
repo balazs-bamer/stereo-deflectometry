@@ -43,6 +43,8 @@ private:
     // Only used in initial version of simulation. Later even simulation will rely on estimated values.
     CameraPositions                         mCameraPositions;
     bool                                    mHasCameraPositions = false;  // read, so they are written back
+    // Images showing the experiment with the display fully black. To be substracted from each measurement image.
+    ActualBlackImages                       mActualBlackImages;
 
 public:
     Deflectometry(YAML::Node const& aNode);

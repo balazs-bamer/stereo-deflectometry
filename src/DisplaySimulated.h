@@ -10,11 +10,15 @@ class DisplaySimulated : public Display {
 protected:
     // The defects to simulate, all ideal by default.
     // This will be the screen surface to test the hit against.
+    // Variables and result in world coordinates X, Y | Z
     PolynomApprox mSimulatedSurfaceDeviation{ {0.0}, {
         PolynomApprox::Var({0.0}, 0u),
         PolynomApprox::Var({0.0}, 0u)}};
-    // These 2 will be applied in getPixels()
+    // These 2 will be applied in getPixels() on mContent
+    // This one contains the simulated black level as the constant term.
+    // input and output is [0 : 1]
     PolynomApprox mSimulatedTransferFunction{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
+    // input is the incidence [0 : pi/1], output is a factor in [0 : 1]
     PolynomApprox mSimulatedLuminanceFalloff{ {1.0}, {PolynomApprox::Var({0.0}, 0u)}};
     bool          mSimulatedRead = false;
 

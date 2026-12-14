@@ -12,6 +12,13 @@
 
 namespace deflectometry {
 
+// Display signal path:
+// mContent
+// apply mCorrectingTransferFunction (pre-compensation)
+// quantization to mBitDepth (simulation) or *=(2^mBitDepth-1) (real)
+// apply mSimulatedTransferFunction !only in simulation!
+// *= mSimulatedLuminanceFalloff    !only in simulation!
+
 // The world coordinate system is tied to the display,
 // with +x right, +y down and +z into the screen, away from the viewer.
 // The origin is at the middle of the screen. This is a right-handed frame (x × y = z).
@@ -23,19 +30,19 @@ protected:
     static constexpr char csYamlKeyLuminanceFalloff[] = "luminanceFalloff";
 
     Noise const&  mNoise;
-    // These are applied on the seen values to compensate the defects, except for the surface deviation.
     // This surface is tested for hit instead of the imagined ideal plane during ray backtracing.
+    // Variables and result in world coordinates X, Y | Z
     PolynomApprox mCorrectingSurfaceDeviation{ {0.0}, {
         PolynomApprox::Var({0.0}, 0u),
         PolynomApprox::Var({0.0}, 0u)}};
-    // These have no use here. TODO find out how to take them into camera. The problem is that it
-    // mostly sees them via the mirror. Taking them there would only be feasible in a late stage
-    // of the surface reconstruction, when the mirror is accurate enough to use it for backtracing
-    // and applying the correcting functions on the image seen by the camera.
+    // This is applied just before rendering.
+    // input and output is [0 : 1]
     PolynomApprox mCorrectingTransferFunction{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
+    // Perhaps not interesting. PSCP is not sensitive to luminance falloff.
+    // input is the incidence [0 : pi/1], output is a factor in [0 : 1]
     PolynomApprox mCorrectingLuminanceFalloff{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
 
-    // What an ideal display shows: the intended relative luminance 0..1 of each pixel, CV_64FC1, mHeight rows and mWidth
+    // What an ideal display shows: the intended relative luminance [0 : 1] of each pixel, CV_64FC1, mHeight rows and mWidth
     // columns.
     cv::Mat       mContent;
 

@@ -18,6 +18,15 @@
 
 namespace deflectometry {
 
+// Camera signal path:
+// += mAmbient               !only in simulation!
+// *= effective vignetting   !only in simulation!
+// *= mExposureGain          !only in simulation!
+// add shot noise            !only in simulation!
+// clip at 1                 !only in simulation!
+// quantize to mBitDepth     !only in simulation!
+// norm the camera range into [0 : 1]    !only in real!
+
 // OpenCVGrabber and V2L2:
 // With Z along the optical axis pointing out of the sensor toward the scene:
 // +X points to the right in the image, the direction of increasing column index
@@ -58,13 +67,20 @@ protected:
     CoordinateTransform      mTransform2world;
     CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
     // The polynomials below are functions of the pixel position (in mm), valid for the actual focus and f-stop of the calibration.
-    // The vignetting shapes the bundle of a pixel. Its backtrace ray runs in the camera frame from
+    // Here the two 2-variable polynomials draw the outer and inner limit of the entrance pupil
+    // with one variable the radial start on the sensor, the other variable the tangential
+    // displacement along the entrance pupil.
     PolynomApprox            mVignettingOuter;
     PolynomApprox            mVignettingInner;
+    // Effective vignetting on sensor calculated from the above two. Output in [0 : 1]
+    // Location x and y on sensor are the free variables.
+    PolynomApprox            mVignettingOnSensor;
     // (entrancePupilX, entrancePupilY, 0), where the calibrated ray crosses the entrance pupil plane, through the
     // conjugate point (conjugatePointX, conjugatePointY, conjugatePointZ), the point imaged sharply on the pixel.
     PolynomApprox            mEntrancePupilX;
     PolynomApprox            mEntrancePupilY;
+    // These are the locations of a camera pixel image in camera space
+    // Location x and y on sensor are the free variables.
     PolynomApprox            mConjugatePointX;
     PolynomApprox            mConjugatePointY;
     PolynomApprox            mConjugatePointZ;
