@@ -1,6 +1,9 @@
 #include "Device.h"
 #include "yamlHelpers.h"
 
+#include <string>
+#include <vector>
+
 
 namespace deflectometry {
 
@@ -15,6 +18,13 @@ Device::Device(YAML::Node const& aNode)
     mWidth = resolution[0u];
     mHeight = resolution[1u];
     mPixelSize = YAML::requireKey(aNode, csYamlKeyPixelSize).as<double>();
+    auto const nodeBitDepth = YAML::requireKey(aNode, csYamlKeyBitDepth);
+    mBitDepth = nodeBitDepth.as<uint32_t>();
+    if(mBitDepth == 0u || mBitDepth > csMaxBitDepth) {
+        throw YAML::RepresentationException(nodeBitDepth.Mark(), "Device: bitDepth must be between 1 and " +
+                                                                 std::to_string(csMaxBitDepth));
+    }
+    else {} // nothing to do
 }
 
 void Device::exportTo(YAML::Emitter& aEmitter) const {
@@ -25,7 +35,8 @@ void Device::exportTo(YAML::Emitter& aEmitter) const {
 
 void Device::exportEntries(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::Key << csYamlKeyResolution << YAML::Value << YAML::Flow << std::vector<uint32_t>{mWidth, mHeight}
-             << YAML::Key << csYamlKeyPixelSize  << YAML::Value << YAML::exactPrecision() << mPixelSize;
+             << YAML::Key << csYamlKeyPixelSize  << YAML::Value << YAML::exactPrecision() << mPixelSize
+             << YAML::Key << csYamlKeyBitDepth   << YAML::Value << mBitDepth;
 }
 
 }

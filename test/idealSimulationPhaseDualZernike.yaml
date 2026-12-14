@@ -17,6 +17,7 @@ phaseMeasure:
 camera:
   resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
   pixelSize: 0.00345
+  bitDepth: 12
   directCalibrationViewBand: 0.3  # the mirror starts at 34.0 % of the image height, the screen's bottom edge is at 13.5-27.9 %
   fStop: 3.45  # the f-stop of the calibration and the experiment.
   simulated:
@@ -101,6 +102,7 @@ mirror:
 display:
   resolution: [1920, 1080]  # HD, 1060 mm diagonal
   pixelSize: 0.481182327788
+  bitDepth: 8
   simulated:  # ideal: flat, linear, uniform. The defects of the screen to simulate.
     surfaceDeviation:  # variables: world x and y on the screen. 0: flat.
       degrees: [0, 0]

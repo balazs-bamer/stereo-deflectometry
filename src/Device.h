@@ -12,11 +12,14 @@ class Device {
 protected:
     static constexpr char csYamlKeyPixelSize[]        = "pixelSize";
     static constexpr char csYamlKeyResolution[]       = "resolution";
+    static constexpr char csYamlKeyBitDepth[]         = "bitDepth";
     static constexpr char csYamlKeyCalibration[]      = "calibration";
+    static constexpr uint32_t csMaxBitDepth           = 16u;
 
     uint32_t mWidth;
     uint32_t mHeight;
     double   mPixelSize;
+    uint32_t mBitDepth;  // bits per pixel of the camera image, or per colour channel of the display, 1..16
     bool     mCalibrated = false;
 
 public:
@@ -31,6 +34,7 @@ public:
     uint32_t getWidth()     const { return mWidth; }
     uint32_t getHeight()    const { return mHeight; }
     double   getPixelSize() const { return mPixelSize; }
+    uint32_t getBitDepth()  const { return mBitDepth; }
     bool     isCalibrated() const { return mCalibrated; }
 
     // Write what the constructors read. exportTo() writes one YAML map at the emitter's current position,
