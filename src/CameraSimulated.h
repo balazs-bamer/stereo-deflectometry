@@ -10,6 +10,7 @@ class CameraSimulated : public Camera {
 public:
     CameraSimulated(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay)
         : Camera(aNode, aNoise, aMirrorRef, aMirrorFit, aDisplay) {}
+    virtual ~CameraSimulated() = default;
 
     cv::Mat        capture() override { return {}; } // TODO
     PixelLocations getEstimatedPixelLocations() const override { return {}; } // TODO

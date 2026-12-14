@@ -21,6 +21,7 @@ public:
             }
             else {} // nothing to do
         }
+    virtual ~CameraReal() = default;
 
     void exportEntries(YAML::Emitter& aEmitter) const override {
         Camera::exportEntries(aEmitter);

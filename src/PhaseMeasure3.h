@@ -10,6 +10,7 @@ class PhaseMeasure3 : public PhaseMeasure {
 public:
     PhaseMeasure3(YAML::Node const& aNode, Camera& aCamera, Display& aDisplay)
         : PhaseMeasure(aNode, aCamera, aDisplay) {}
+    virtual ~PhaseMeasure3() = default;
 
     RealCameraInfo getRealCameraInfo() override { return {}; } // TODO
 };

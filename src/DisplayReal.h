@@ -14,6 +14,7 @@ public:
         }
         else {} // nothing to do
     }
+    virtual ~DisplayReal() = default;
 
     Values      getPixels(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
     Locations2d getLocations(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO

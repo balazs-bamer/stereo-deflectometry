@@ -37,6 +37,7 @@ public:
     // aNode is the fit node of the measured mirror, or the thbSpline node of the reference. The radius is required,
     // the spline is optional, without it the mirror has no surface until fit().
     MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aDisplay);
+    virtual ~MirrorThbs() = default;
 
     bool hasSurface() const { return mSurface.coefs().size() > 0; }
 
