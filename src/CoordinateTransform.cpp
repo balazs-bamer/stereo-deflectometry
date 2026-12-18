@@ -6,7 +6,7 @@ namespace deflectometry {
 
 CoordinateTransform::CoordinateTransform(YAML::Node const& aNode) {
     auto const nodeLocation  = requireKey(aNode, csYamlKeyLocation);
-    auto const nodeDirection = requireKey(aNode, csYamlKeyDirection);
+    auto const nodeDirection = requireKey(aNode, csYamlKeyDirectionVector);
     auto const rawLocation  = nodeLocation.as<std::vector<double>>();
     auto const rawDirection = nodeDirection.as<std::vector<double>>();
 
@@ -47,7 +47,7 @@ void CoordinateTransform::exportTo(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::BeginMap
              << YAML::Key << csYamlKeyLocation  << YAML::Value << YAML::Flow << YAML::exactPrecision()
              << std::vector<double>{location.x(), location.y(), location.z()}
-             << YAML::Key << csYamlKeyDirection << YAML::Value << YAML::Flow << YAML::exactPrecision()
+             << YAML::Key << csYamlKeyDirectionVector << YAML::Value << YAML::Flow << YAML::exactPrecision()
              << std::vector<double>{direction.x(), direction.y(), direction.z()}
              << YAML::EndMap;
 }

@@ -85,13 +85,13 @@ camera:
       longEdge: 0
 cameraPositions:  # symmetric to the vertical plane x = 0 through the mirror and display centres
   - location: [-99.6, -333.3, -972.8]  # the sensor centre, 24.50 mm behind the entrance pupil
-    direction: [0.18702597597397044, 0.5785411967628543, 0.7939215124678183]  # toward [0, -25.2, -550], 10 mm above the mirror centre
+    directionVector: [0.18702597597397044, 0.5785411967628543, 0.7939215124678183]  # toward [0, -25.2, -550], 10 mm above the mirror centre
   - location: [99.6, -333.3, -972.8]
-    direction: [-0.18702597597397044, 0.5785411967628543, 0.7939215124678183]
+    directionVector: [-0.18702597597397044, 0.5785411967628543, 0.7939215124678183]
 ambientLight: [0.01, 0.02]  # for each camera position, only in simulation
 mirrorPosition:  # the vertex, 550 mm in front of the screen
   location: [0, -15.2, -550]
-  direction: [0, -0.9524058348885578, 0.30483294715340276]  # the normal at the vertex: facing up, tilted 17.7 degrees toward the screen
+  directionVector: [0, -0.9524058348885578, 0.30483294715340276]  # the normal at the vertex: facing up, tilted 17.7 degrees toward the screen
 mirror:
   reference:
     zernike:  # concave paraboloid, 160 mm diameter, 10 mm deep: height r^2 / 640 toward the mirror direction

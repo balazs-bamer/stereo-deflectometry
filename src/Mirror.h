@@ -13,6 +13,7 @@ class Camera;
 
 class Mirror {
 protected:
+    // X horizontal and parallel to the screen, Y down the slope toward the display, Z roughly upwards.
     CoordinateTransform mTransform2world;
     Noise const        &mNoise;
     Display            &mDisplay;

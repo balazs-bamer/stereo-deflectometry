@@ -87,16 +87,16 @@ camera:
 # only needed for initial simulations
 cameraPositions:
   - location: [10, 0, 0] # in world coordinates, the sensor centre
-    direction: [-1, 0, 0] # in world coordinates, vector showing the direction of the camera, roll is 0.
+    directionVector: [-1, 0, 0] # in world coordinates, vector showing the directionVector of the camera, roll is 0.
   - location: [0, 10, 0] # in world coordinates, the sensor centre
-    direction: [0, -1, 0] # in world coordinates, vector showing the direction of the camera, roll is 0.
+    directionVector: [0, -1, 0] # in world coordinates, vector showing the directionVector of the camera, roll is 0.
 # only in simulation: the ambient light for each camera position
 ambientLight: [0.01, 0.02]
 # Needed exactly initially, approximately later.
 mirrorPosition:
   location: [5, 5, 0] # in world coordinates
-  direction: [-0.7071067811865476, -0.7071067811865476, 0] # in world coordinates, vector showing the direction of the mirror, roll is so that mirror X points towards the display center.
-#
+  directionVector: [-0.7071067811865476, -0.7071067811865476, 0] # in world coordinates, vector showing the direction of the mirror,
+  # X horizontal and parallel to the screen, Y down the slope toward the display.
 mirror:
   reference:
     thbSpline: # either this or zernike, never both
