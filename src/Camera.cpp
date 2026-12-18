@@ -19,16 +19,28 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
         throw YAML::RepresentationException(nodeFstop.Mark(), "Camera: fStop must be positive");
     }
     else {} // nothing to do
+    auto const nodeExposure = YAML::requireKey(aNode, csYamlKeyExposure);
+    mExposure = nodeExposure.as<double>();
+    if(!(std::isfinite(mExposure) && mExposure > 0.)) {
+        throw YAML::RepresentationException(nodeExposure.Mark(), "Camera: exposure must be positive");
+    }
+    else {} // nothing to do
     auto const nodeGain = YAML::requireKey(aNode, csYamlKeyGain);
-    mExposureGain = nodeGain.as<double>();
-    if(!(std::isfinite(mExposureGain) && mExposureGain > 0.)) {
-        throw YAML::RepresentationException(nodeGain.Mark(), "Camera: gain must be positive");
+    mGain = nodeGain.as<double>();
+    if(!(std::isfinite(mGain) && mGain >= 0.)) {
+        throw YAML::RepresentationException(nodeGain.Mark(), "Camera: gain must be finite and non-negative");
     }
     else {} // nothing to do
     auto const nodeFullWell = YAML::requireKey(aNode, csYamlKeyFullWell);
     mFullWell = nodeFullWell.as<double>();
     if(!(std::isfinite(mFullWell) && mFullWell > 0.)) {
         throw YAML::RepresentationException(nodeFullWell.Mark(), "Camera: fullWell must be positive");
+    }
+    else {} // nothing to do
+    auto const nodeWhiteElectronRate = YAML::requireKey(aNode, csYamlKeyWhiteElectronRate);
+    mWhiteElectronRate = nodeWhiteElectronRate.as<double>();
+    if(!(std::isfinite(mWhiteElectronRate) && mWhiteElectronRate > 0.)) {
+        throw YAML::RepresentationException(nodeWhiteElectronRate.Mark(), "Camera: whiteElectronRate must be positive");
     }
     else {} // nothing to do
     if(aNode.contains(csYamlKeyCalibration)) {
@@ -81,8 +93,10 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef,
 void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     aEmitter << YAML::Key << csYamlKeyDcvb << YAML::Value << YAML::exactPrecision() << mDirectCalibrationViewBand;
-    aEmitter << YAML::Key << csYamlKeyGain     << YAML::Value << YAML::exactPrecision() << mExposureGain;
-    aEmitter << YAML::Key << csYamlKeyFullWell << YAML::Value << YAML::exactPrecision() << mFullWell;
+    aEmitter << YAML::Key << csYamlKeyExposure          << YAML::Value << YAML::exactPrecision() << mExposure;
+    aEmitter << YAML::Key << csYamlKeyGain              << YAML::Value << YAML::exactPrecision() << mGain;
+    aEmitter << YAML::Key << csYamlKeyFullWell          << YAML::Value << YAML::exactPrecision() << mFullWell;
+    aEmitter << YAML::Key << csYamlKeyWhiteElectronRate << YAML::Value << YAML::exactPrecision() << mWhiteElectronRate;
     aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap

@@ -17,8 +17,10 @@ camera:
   bitDepth: 12  # bits per pixel of the camera image
   directCalibrationViewBand: 0.3  # ratio of upper band of CCD with definitely no view of the mirror.
   fStop: 3.45  # the f-stop set on the lens for the calibration and the experiment.
-  gain: 0.8  # display white via the mirror, without vignetting, as a fraction of full scale. Only simulation uses it, for real only documentation.
-  fullWell: 10000  # the full-well capacity in electrons, it sets the shot noise. Only simulation uses it, for real only documentation.
+  exposure: 0.05  # exposure time in seconds, here 3 display refresh periods at 60 Hz. Only simulation uses it, for real only documentation.
+  gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
+  fullWell: 10000  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
+  whiteElectronRate: 160000  # electrons per second in a pixel on the optical axis from display white via the mirror, here white gives 0.8 of full scale. Only simulation uses it, for real only documentation.
   simulated:
     # lens is needed for simulated CameraFit, which is only used in calibration instead of the real lens.
     # frontFromSensor: distance of the lens's front vertex from the sensor. Only in simulation, with the lens. It sets

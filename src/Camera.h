@@ -18,11 +18,12 @@
 
 namespace deflectometry {
 
-// Camera signal path:
+// Camera signal path, relative to display white up to the electrons:
 // += mAmbient                                       !only in simulation!
-// *= effective vignetting                           !only in simulation!
-// *= cos⁴ of the calibrated ray's angle to the axis  only in simulation!
-// add shot noise                                    !only in simulation!
+// *= cos⁴ of the calibrated ray's angle to the axis !only in simulation!
+// *= mWhiteElectronRate · mExposure: electrons      !only in simulation!
+// add shot noise: Poisson, variance = electrons     !only in simulation!
+// *= 10^(mGain / 20) / mFullWell: full scale is 1   !only in simulation!
 // clip at 1                                         !only in simulation!
 // quantize to mBitDepth                             !only in simulation!
 // norm the camera range into [0 : 1]                !only in real!
@@ -41,8 +42,10 @@ class Camera : public Device {
 protected:
     static constexpr char csYamlKeyDcvb[]                = "directCalibrationViewBand";
     static constexpr char csYamlKeyFstop[]               = "fStop";
+    static constexpr char csYamlKeyExposure[]            = "exposure";
     static constexpr char csYamlKeyGain[]                = "gain";
     static constexpr char csYamlKeyFullWell[]            = "fullWell";
+    static constexpr char csYamlKeyWhiteElectronRate[]   = "whiteElectronRate";
     static constexpr char csYamlKeySimulated[]           = "simulated";  // read by CameraFit, only in simulation
     static constexpr char csYamlKeyVignetting[]          = "vignetting";
     static constexpr char csYamlKeyOuter[]               = "outer";
@@ -64,11 +67,18 @@ protected:
     double                   mDirectCalibrationViewBand = 0.3;
     // The f-stop set on the lens for the calibration and the experiment:
     double                   mFstop = std::numeric_limits<double>::quiet_NaN();
-    // Only simulation uses these two, for real they are only documentation.
-    // The camera signal of the display white seen via the mirror, without vignetting, as a fraction of full scale.
-    double                   mExposureGain;
-    // The full-well capacity in electrons, it sets the shot noise. Used only for simulation.
+    // Only simulation uses these four, for real they are only documentation.
+    // The exposure time in seconds.
+    double                   mExposure;
+    // The analog gain in dB, 20·log10 of the amplification before the ADC. 0 is the camera's base gain.
+    // Negative values are rejected, because the full well is defined at 0 dB.
+    double                   mGain;
+    // The electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise.
+    // At mGain the full scale is reached at mFullWell / 10^(mGain / 20) electrons.
     double                   mFullWell;
+    // The white signal is then whiteElectronRate · exposure · 10^(gain/20) / fullWell.
+    // Electrons per second that a pixel on the optical axis collects from the display white seen via the mirror.
+    double                   mWhiteElectronRate;
     // The origin of the camera frame, the camera location: in simulation before calibration the sensor centre, as in
     // cameraPositions; once calibrated, simulated or real, the centre of the entrance pupil.
     CoordinateTransform      mTransform2world;
