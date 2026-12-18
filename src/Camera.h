@@ -19,6 +19,8 @@
 namespace deflectometry {
 
 // Camera signal path, relative to display white up to the electrons:
+// Simulation: Sample the whole entrance pupil, with added jitter to the conjugate
+// point (PSF below), reject everything outside the two vignetting curves.
 // += mAmbient                                       !only in simulation!
 // *= cos⁴ of the calibrated ray's angle to the axis !only in simulation!
 // *= mWhiteElectronRate · mExposure: electrons      !only in simulation!
