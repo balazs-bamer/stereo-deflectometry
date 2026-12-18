@@ -19,13 +19,13 @@
 namespace deflectometry {
 
 // Camera signal path:
-// += mAmbient               !only in simulation!
-// *= effective vignetting   !only in simulation!
-// *= mExposureGain          !only in simulation!
-// add shot noise            !only in simulation!
-// clip at 1                 !only in simulation!
-// quantize to mBitDepth     !only in simulation!
-// norm the camera range into [0 : 1]    !only in real!
+// += mAmbient                                       !only in simulation!
+// *= effective vignetting                           !only in simulation!
+// *= cos⁴ of the calibrated ray's angle to the axis  only in simulation!
+// add shot noise                                    !only in simulation!
+// clip at 1                                         !only in simulation!
+// quantize to mBitDepth                             !only in simulation!
+// norm the camera range into [0 : 1]                !only in real!
 
 // OpenCVGrabber and V2L2:
 // With Z along the optical axis pointing out of the sensor toward the scene:
@@ -79,9 +79,6 @@ protected:
     // displacement along the entrance pupil.
     PolynomApprox            mVignettingOuter;
     PolynomApprox            mVignettingInner;
-    // Effective vignetting on sensor calculated from the above two. Output in [0 : 1]
-    // Location x and y on sensor are the free variables.
-    PolynomApprox            mVignettingOnSensor;
     // (entrancePupilX, entrancePupilY, 0), where the calibrated ray crosses the entrance pupil plane, through the
     // conjugate point (conjugatePointX, conjugatePointY, conjugatePointZ), the point imaged sharply on the pixel.
     PolynomApprox            mEntrancePupilX;
@@ -92,6 +89,9 @@ protected:
     PolynomApprox            mConjugatePointY;
     PolynomApprox            mConjugatePointZ;
     // Both the PSF's Gaussian σ, in mm on the sensor
+    // Vary the spread with the square of the distance from the centre, because astigmatism and field curvature grow that way: σ(r) = middle + (longEdge − middle)·(r / r_edge)².
+    // These will be used to jitter the conjugate point during bundle raytracing
+    // to simulate aberrations and diffraction.
     double                   mSpreadMiddle   = 0.;  // blur in the middle of the image
     double                   mSpreadLongEdge = 0.;  // blur at the long edge of the image
     double                   mAmbientLight;
