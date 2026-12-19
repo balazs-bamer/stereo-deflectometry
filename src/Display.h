@@ -29,8 +29,14 @@ protected:
     static constexpr char csYamlKeySurfaceDeviation[] = "surfaceDeviation";
     static constexpr char csYamlKeyTransferFunction[] = "transferFunction";
     static constexpr char csYamlKeyLuminanceFalloff[] = "luminanceFalloff";
+    static constexpr char csYamlKeyContrast[]         = "contrast";
+    static constexpr char csYamlKeyBrightness[]       = "brightness";
 
     Noise const&  mNoise;
+    // The monitor's own menu settings, in its own arbitrary scale (DDC/CI VCP 0x12 and 0x10). The calibration is valid
+    // only with these. Only documentation.
+    double        mContrast   = 0.;
+    double        mBrightness = 0.;
     // This surface is tested for hit instead of the imagined ideal plane during ray backtracing.
     // Variables and result in world coordinates X, Y | Z
     PolynomApprox mCorrectingSurfaceDeviation{ {0.0}, {
@@ -73,6 +79,8 @@ public:
     virtual void        renderSurfaceDeviationCalibrationPattern() = 0;
 
 protected:
+    // Reads the required monitor setting aKey from aNode, it must be finite and non-negative.
+    static double readSetting(YAML::Node const& aNode, char const* const aKey);
     // The simulated node, read by DisplayFit, and the calibration node hold the same functions, read and written by
     // these.
     static void readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDeviation,

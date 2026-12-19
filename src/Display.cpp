@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <numbers>
+#include <string>
 
 namespace deflectometry {
 
@@ -13,16 +14,31 @@ Display::Display(YAML::Node const& aNode, Noise const& aNoise) : Device(aNode), 
     else {} // nothing to do
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {
-        readFunctions(aNode[csYamlKeyCalibration], mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
+        YAML::Node const nodeCalibration = aNode[csYamlKeyCalibration];
+        mContrast   = readSetting(nodeCalibration, csYamlKeyContrast);
+        mBrightness = readSetting(nodeCalibration, csYamlKeyBrightness);
+        readFunctions(nodeCalibration, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
         mCalibrated = true;
     }
     else {} // nothing to do
 }
 
+double Display::readSetting(YAML::Node const& aNode, char const* const aKey) {
+    auto const   nodeSetting = YAML::requireKey(aNode, aKey);
+    double const result      = nodeSetting.as<double>();
+    if(!(std::isfinite(result) && result >= 0.)) {
+        throw YAML::RepresentationException(nodeSetting.Mark(), std::string("Display: ") + aKey + " must be finite and non-negative");
+    }
+    else {} // nothing to do
+    return result;
+}
+
 void Display::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     if(mCalibrated) {
-        aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap;
+        aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
+                 << YAML::Key << csYamlKeyContrast   << YAML::Value << YAML::exactPrecision() << mContrast
+                 << YAML::Key << csYamlKeyBrightness << YAML::Value << YAML::exactPrecision() << mBrightness;
         exportFunctions(aEmitter, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
         aEmitter << YAML::EndMap;
     }

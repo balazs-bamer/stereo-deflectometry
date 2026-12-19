@@ -87,9 +87,10 @@ std::string functionEntries(std::string const& aGamma) {
          " luminanceFalloff: {degrees: [0], xMins: [0], spanOriginals: [90], coefficients: [1]}";
 }
 
-// A calibration node.
-std::string functions(std::string const& aGamma) {
-  return "{" + functionEntries(aGamma) + "}";
+// A calibration node: the monitor settings and the functions.
+std::string calibration(std::string const& aGamma, std::string const& aContrast = "50",
+                        std::string const& aBrightness = "100") {
+  return "{contrast: " + aContrast + ", brightness: " + aBrightness + ", " + functionEntries(aGamma) + "}";
 }
 
 // A simulated node: the functions and the black level.
@@ -130,15 +131,35 @@ TEST(Display, BlackLevelIsReadCheckedAndWritten) {
     EXPECT_THROW(deflectometry::DisplaySimulated(YAML::Load(start + simulated("[0.5, 0.5]", wrong) + "}"), noise),
                  YAML::RepresentationException) << wrong;
   }
-  EXPECT_THROW(deflectometry::DisplaySimulated(YAML::Load(start + functions("[0.5, 0.5]") + "}"), noise),
+  EXPECT_THROW(deflectometry::DisplaySimulated(YAML::Load(start + "{" + functionEntries("[0.5, 0.5]") + "}}"), noise),
                YAML::RepresentationException);
+}
+
+TEST(Display, ContrastAndBrightnessAreReadCheckedAndWritten) {
+  deflectometry::Noise const       noise(YAML::Load("seed: 1"));
+  std::string const                start = "{resolution: [8, 4], pixelSize: 0.5, bitDepth: 8, calibration: ";
+  deflectometry::DisplayReal const display(YAML::Load(start + calibration("[0.5, 0.5]", "37.5", "0") + "}"), noise);
+  YAML::Node const                 out = exported(display);
+  EXPECT_EQ(out["calibration"]["contrast"].as<double>(), 37.5);
+  EXPECT_EQ(out["calibration"]["brightness"].as<double>(), 0.);
+  for(std::string const wrong : {"-1", ".nan", ".inf", "-.inf", "abc"}) {
+    EXPECT_THROW(deflectometry::DisplayReal(YAML::Load(start + calibration("[0.5, 0.5]", wrong) + "}"), noise),
+                 YAML::RepresentationException) << "contrast " << wrong;
+    EXPECT_THROW(deflectometry::DisplayReal(YAML::Load(start + calibration("[0.5, 0.5]", "50", wrong) + "}"), noise),
+                 YAML::RepresentationException) << "brightness " << wrong;
+  }
+  for(std::string const missing : {"contrast", "brightness"}) {
+    YAML::Node node = YAML::Load(start + calibration("[0.5, 0.5]") + "}");
+    node["calibration"].remove(missing);
+    EXPECT_THROW(deflectometry::DisplayReal(node, noise), YAML::RepresentationException) << missing;
+  }
 }
 
 TEST(Display, SimulatedAndCalibrationAreReadAndWritten) {
   deflectometry::Noise const            noise(YAML::Load("seed: 1"));
   deflectometry::DisplaySimulated const display(YAML::Load("{resolution: [8, 4], pixelSize: 0.5, bitDepth: 8, simulated: " +
                                                            simulated("[0.25, 0.75]") + ", calibration: " +
-                                                           functions("[0.75, 0.25]") + "}"), noise);
+                                                           calibration("[0.75, 0.25]") + "}"), noise);
   EXPECT_TRUE(display.isCalibrated());
   YAML::Node const out = exported(display);
   ASSERT_TRUE(out["simulated"]);
@@ -184,7 +205,8 @@ TEST(Display, SimulatedFunctionsAreChecked) {
 TEST(Display, CalibrationFunctionsAreChecked) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   // surfaceDeviation with one variable instead of two
-  std::string const wrong = "{surfaceDeviation: {degrees: [0], xMins: [0], spanOriginals: [1], coefficients: [0]},"
+  std::string const wrong = "{contrast: 50, brightness: 100,"
+                            " surfaceDeviation: {degrees: [0], xMins: [0], spanOriginals: [1], coefficients: [0]},"
                             " transferFunction: {degrees: [1], xMins: [0], spanOriginals: [1],"
                             " coefficients: [0.5, 0.5]},"
                             " luminanceFalloff: {degrees: [0], xMins: [0], spanOriginals: [90], coefficients: [1]}}";
@@ -196,7 +218,7 @@ TEST(Display, CalibrationFunctionsAreChecked) {
 TEST(Display, RealRejectsSimulated) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   EXPECT_NO_THROW(deflectometry::DisplayReal(YAML::Load("{resolution: [8, 4], pixelSize: 0.5, bitDepth: 8, calibration: " +
-                                                        functions("[0.5, 0.5]") + "}"), noise));
+                                                        calibration("[0.5, 0.5]") + "}"), noise));
   EXPECT_THROW(deflectometry::DisplayReal(YAML::Load("{resolution: [8, 4], pixelSize: 0.5, bitDepth: 8, simulated: " +
                                                      simulated("[0.5, 0.5]") + "}"), noise),
                YAML::RepresentationException);
