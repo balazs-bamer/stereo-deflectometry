@@ -1,6 +1,8 @@
 // Reads every .yaml file of the test directory into a Deflectometry, writes it to a tmp file, reads that and writes
-// it again to a tmp2 file, as the application's load and save do. The two written files must be identical.
-// Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if they differ.
+// it again to a tmp2 file, as the application's load and save do. The tmp file must hold the same data as the
+// original, compared as YAML nodes, so comments, map order and formatting don't count. The two written files must be
+// identical. Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if a check
+// fails.
 
 #include "Deflectometry.h"
 
@@ -9,6 +11,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -55,6 +59,86 @@ std::string readText(fs::path const& aPath) {
   return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 }
 
+char const* typeName(YAML::Node const& aNode) {
+  switch(aNode.Type()) {
+  case YAML::NodeType::Null:     return "null";
+  case YAML::NodeType::Scalar:   return "scalar";
+  case YAML::NodeType::Sequence: return "sequence";
+  case YAML::NodeType::Map:      return "map";
+  default:                       return "undefined";
+  }
+}
+
+// Scalars are equal if their text is, or if both are numbers or both are booleans of the same value, because the
+// writer may spell a value differently, 5e-2 as 0.05 for example.
+bool sameScalar(YAML::Node const& aOriginal, YAML::Node const& aWritten) {
+  double originalNumber = 0.;
+  double writtenNumber  = 0.;
+  bool   originalBool   = false;
+  bool   writtenBool    = false;
+  if(aOriginal.Scalar() == aWritten.Scalar()) {
+    return true;
+  }
+  else if(YAML::convert<double>::decode(aOriginal, originalNumber) &&
+          YAML::convert<double>::decode(aWritten, writtenNumber)) {
+    return originalNumber == writtenNumber || (std::isnan(originalNumber) && std::isnan(writtenNumber));
+  }
+  else if(YAML::convert<bool>::decode(aOriginal, originalBool) && YAML::convert<bool>::decode(aWritten, writtenBool)) {
+    return originalBool == writtenBool;
+  }
+  else {
+    return false;
+  }
+}
+
+// Appends a line to aDifferences for each place where aWritten doesn't hold the same data as aOriginal. aPath is where
+// the two nodes are, like /camera/simulated/lens[2], empty for the root.
+void compareNodes(YAML::Node const& aOriginal, YAML::Node const& aWritten, std::string const& aPath,
+                  std::vector<std::string>& aDifferences) {
+  std::string const where = aPath.empty() ? std::string("/") : aPath;
+  if(aOriginal.Type() != aWritten.Type()) {
+    aDifferences.push_back(where + ": " + typeName(aOriginal) + " became " + typeName(aWritten));
+  }
+  else if(aOriginal.IsScalar()) {
+    if(!sameScalar(aOriginal, aWritten)) {
+      aDifferences.push_back(where + ": " + aOriginal.Scalar() + " became " + aWritten.Scalar());
+    }
+    else {} // nothing to do
+  }
+  else if(aOriginal.IsSequence()) {
+    if(aOriginal.size() != aWritten.size()) {
+      aDifferences.push_back(where + ": " + std::to_string(aOriginal.size()) + " elements became " +
+                             std::to_string(aWritten.size()));
+    }
+    else {
+      for(std::size_t i = 0; i < aOriginal.size(); ++i) {
+        compareNodes(aOriginal[i], aWritten[i], aPath + '[' + std::to_string(i) + ']', aDifferences);
+      }
+    }
+  }
+  else if(aOriginal.IsMap()) {
+    for(auto const& entry : aOriginal) {
+      std::string const key = entry.first.Scalar();
+      if(!entry.first.IsScalar()) {
+        aDifferences.push_back(where + ": a " + typeName(entry.first) + " key, not compared");
+      }
+      else if(!aWritten.contains(key)) {
+        aDifferences.push_back(aPath + '/' + key + ": not written");
+      }
+      else {
+        compareNodes(entry.second, aWritten[key], aPath + '/' + key, aDifferences);
+      }
+    }
+    for(auto const& entry : aWritten) {
+      if(entry.first.IsScalar() && !aOriginal.contains(entry.first.Scalar())) {
+        aDifferences.push_back(aPath + '/' + entry.first.Scalar() + ": written, but not in the original");
+      }
+      else {} // nothing to do
+    }
+  }
+  else {} // nothing to do, both null
+}
+
 // Without the calibration code, Deflectometry rejects phaseMeasure 7 and dual, and a Zernike reference mirror in
 // simulation. Returns why the file can't be read then, or an empty string.
 std::string needsCalibration(fs::path const& aPath) {
@@ -81,7 +165,7 @@ std::string needsCalibration(fs::path const& aPath) {
 
 class YamlReadWrite : public ::testing::TestWithParam<fs::path> {};
 
-TEST_P(YamlReadWrite, SecondWriteEqualsFirst) {
+TEST_P(YamlReadWrite, RoundTrip) {
   fs::path const original = GetParam();
   std::string const reason = needsCalibration(original);
   if(!reason.empty()) {
@@ -95,11 +179,18 @@ TEST_P(YamlReadWrite, SecondWriteEqualsFirst) {
 
   ASSERT_NO_THROW(readWrite(original, tmp)) << "reading " << original;
   ASSERT_NO_THROW(readWrite(tmp, tmp2)) << "reading " << tmp;
+  std::vector<std::string> differences;
+  compareNodes(YAML::LoadFile(original.string()), YAML::LoadFile(tmp.string()), std::string(), differences);
+  std::string listed;
+  for(auto const& difference : differences) {
+    listed += "\n  " + difference;
+  }
+  EXPECT_TRUE(differences.empty()) << "data of " << original << " differs in " << tmp << ":" << listed;
   std::string const first  = readText(tmp);
   std::string const second = readText(tmp2);
   EXPECT_FALSE(first.empty());
   EXPECT_EQ(first, second) << "compare " << tmp << " and " << tmp2;
-  if(!first.empty() && first == second) {
+  if(differences.empty() && !first.empty() && first == second) {
     fs::remove(tmp);
     fs::remove(tmp2);
   }
