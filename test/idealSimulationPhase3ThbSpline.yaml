@@ -21,6 +21,7 @@ camera:
   whiteElectronRate: 160000  # electrons per second in a pixel on the optical axis from display white via the mirror, here white gives 0.8 of full scale. Only simulation uses it, for real only documentation.
   simulated:
     frontFromSensor: 29.4179403  # front lens vertex from the sensor: focuses at conjugatePointZ
+    openFstop: 3.45  # the f-stop of the fully open lens, at the stop radius below. fStop closes the stop from it.
     # The Tessar of the blueprint scaled to f = 24.83 mm: 25 degrees diagonal field of view on this sensor, f/3.45.
     # The last thickness is its back focal distance, as in the blueprint. The entrance pupil is 4.92 mm behind
     # the front vertex, 24.50 mm in front of the sensor.

@@ -25,6 +25,7 @@ using namespace std::chrono_literals;
 
 namespace deflectometry {
 
+// TODO for camera and display construction, distinguish between calibration and real run.
 Deflectometry::Deflectometry(YAML::Node const& aNode) {
     mSimulation = YAML::requireKey(aNode, csYamlKeySimulation).as<bool>();
 

@@ -26,6 +26,7 @@ camera:
     # frontFromSensor: distance of the lens's front vertex from the sensor. Only in simulation, with the lens. It sets
     # the focus, here at infinity, because the last thickness is the back focal distance.
     frontFromSensor: 115.219741818
+    openFstop: 3.45  # the f-stop of the fully open lens, at the stop radius below. fStop closes the stop from it.
     # roc: radius of curvature, 0 is flat; radius: aperture radius; thickness: distance to the next surface.
     lens:  # Tessar from Goptical examples (roc = 1/curvature there). Supported type is AbbeVd, later also AbbeVe
       - {roc: 32.06478523119079, radius: 14.934638, thickness: 4.627804137, material: {type: AbbeVd, n_d: 1.607170, V_d: 59.5002}}
