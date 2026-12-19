@@ -26,6 +26,8 @@ protected:
     bool          mSimulatedRead = false;
 
 public:
+    // Without the calibration code the calibration node is required, because nothing could calibrate the display, so
+    // the simulation reconstructs with the given one.
     DisplaySimulated(YAML::Node const& aNode, Noise const& aNoise);
     virtual ~DisplaySimulated() = default;
 

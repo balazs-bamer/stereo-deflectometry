@@ -4,6 +4,13 @@
 namespace deflectometry {
 
 DisplaySimulated::DisplaySimulated(YAML::Node const& aNode, Noise const& aNoise) : Display(aNode, aNoise) {
+#ifndef USE_CALIBRATION
+    if(!aNode.contains(csYamlKeyCalibration)) {
+        throw YAML::RepresentationException(aNode.Mark(),
+                                            "Display: calibration is required in simulation without the calibration code");
+    }
+    else {} // nothing to do
+#endif
     if(aNode.contains(Display::csYamlKeySimulated)) {
         mSimulatedRead = true;
         YAML::Node const nodeSimulated = aNode[Display::csYamlKeySimulated];

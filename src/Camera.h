@@ -76,8 +76,8 @@ protected:
     // The electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise.
     // At mGain the full scale is reached at mFullWell / 10^(mGain / 20) electrons.
     double                   mFullWell;
-    // The origin of the camera frame, the camera location: in simulation before calibration the sensor centre, as in
-    // cameraPositions; once calibrated, simulated or real, the centre of the entrance pupil.
+    // The origin of the camera frame, the camera location: the centre of the entrance pupil, as in cameraPositions,
+    // simulated or real, calibrated or not. A simulated lens has its entrance pupil there, the sensor behind it.
     CoordinateTransform      mTransform2world;
     CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
     // The polynomials below are valid for the actual focus and f-stop of the calibration.

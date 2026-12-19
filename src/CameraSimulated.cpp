@@ -11,6 +11,13 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, Noise const& aNoise, M
                                  Display& aDisplay)
     : Camera(aNode, aNoise, aMirrorFit, aDisplay)
     , mMirrorRef(aMirrorRef) {
+#ifndef USE_CALIBRATION
+    if(!aNode.contains(csYamlKeyCalibration)) {
+        throw YAML::RepresentationException(aNode.Mark(),
+                                            "Camera: calibration is required in simulation without the calibration code");
+    }
+    else {} // nothing to do
+#endif
     auto const nodeSimulated         = YAML::requireKey(aNode, csYamlKeySimulated);
     auto const nodeWhiteElectronRate = YAML::requireKey(nodeSimulated, csYamlKeyWhiteElectronRate);
     mWhiteElectronRate = nodeWhiteElectronRate.as<double>();

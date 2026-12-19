@@ -89,9 +89,9 @@ camera:
       longEdge: 0
 # only needed for initial simulations
 cameraPositions:
-  - location: [10, 0, 0] # in world coordinates, the sensor centre
+  - location: [10, 0, 0] # in world coordinates, the entrance pupil centre: the camera location, simulated or real
     directionVector: [-1, 0, 0] # in world coordinates, vector showing the directionVector of the camera, roll is 0.
-  - location: [0, 10, 0] # in world coordinates, the sensor centre
+  - location: [0, 10, 0] # in world coordinates, the entrance pupil centre: the camera location, simulated or real
     directionVector: [0, -1, 0] # in world coordinates, vector showing the directionVector of the camera, roll is 0.
 # only in simulation: the ambient light for each camera position
 ambientLight: [0.01, 0.02]

@@ -87,9 +87,9 @@ camera:
       middle:   0
       longEdge: 0
 cameraPositions:  # symmetric to the vertical plane x = 0 through the mirror and display centres
-  - location: [-99.6, -333.3, -972.8]  # the sensor centre, 24.50 mm behind the entrance pupil
+  - location: [-95.0181, -319.1263, -953.3497]  # the entrance pupil centre, the sensor centre is 24.50 mm behind it
     directionVector: [0.18702597597397044, 0.5785411967628543, 0.7939215124678183]  # toward [0, -25.2, -550], 10 mm above the mirror centre
-  - location: [99.6, -333.3, -972.8]
+  - location: [95.0181, -319.1263, -953.3497]
     directionVector: [-0.18702597597397044, 0.5785411967628543, 0.7939215124678183]
 ambientLight: [0.01, 0.02]  # for each camera position, only in simulation
 mirrorPosition:  # the vertex, 550 mm in front of the screen
