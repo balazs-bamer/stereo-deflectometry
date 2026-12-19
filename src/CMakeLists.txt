@@ -241,6 +241,7 @@ add_library(deflectometryCore STATIC
     Camera.cpp
     CameraReal.h
     CameraSimulated.h
+    CameraSimulated.cpp
     CoordinateTransform.h
     CoordinateTransform.cpp
     Deflectometry.h
