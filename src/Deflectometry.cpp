@@ -76,7 +76,7 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
         mCamera = std::make_unique<CameraSimulated>(nodeCamera, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
     }
     else {
-        mCamera = std::make_unique<CameraReal>(nodeCamera, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
+        mCamera = std::make_unique<CameraReal>(nodeCamera, *mNoise, *mMirrorFit, *mDisplay);
     }
     mMirrorFit->setCamera(mCamera.get());
 

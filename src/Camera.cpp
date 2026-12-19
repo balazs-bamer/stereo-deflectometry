@@ -5,10 +5,9 @@
 
 namespace deflectometry {
 
-Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay)
+Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, MirrorThbs& aMirrorFit, Display& aDisplay)
     : Device(aNode)
     , mNoise(aNoise)
-    , mMirrorRef(aMirrorRef)
     , mMirrorFit(aMirrorFit)
     , mDisplay(aDisplay) {
     updateTransform2mirror();  // mTransform2world is still the identity here

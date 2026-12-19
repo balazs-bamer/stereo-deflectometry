@@ -39,6 +39,8 @@ protected:
     static constexpr char csYamlKeyVd[]                = "V_d";
     static constexpr char cYamlValueAbbeVd[]           = "AbbeVd";
 
+    // The simulated mirror the rendered image comes from. Real runs have none.
+    Mirror&                  mMirrorRef;
     // Electrons per second that a pixel on the optical axis collects from the display white seen via the mirror.
     // The white signal is then whiteElectronRate · exposure · 10^(gain/20) / fullWell.
     double                   mWhiteElectronRate;

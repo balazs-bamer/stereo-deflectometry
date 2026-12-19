@@ -9,7 +9,8 @@ namespace deflectometry {
 
 CameraSimulated::CameraSimulated(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit,
                                  Display& aDisplay)
-    : Camera(aNode, aNoise, aMirrorRef, aMirrorFit, aDisplay) {
+    : Camera(aNode, aNoise, aMirrorFit, aDisplay)
+    , mMirrorRef(aMirrorRef) {
     auto const nodeSimulated         = YAML::requireKey(aNode, csYamlKeySimulated);
     auto const nodeWhiteElectronRate = YAML::requireKey(nodeSimulated, csYamlKeyWhiteElectronRate);
     mWhiteElectronRate = nodeWhiteElectronRate.as<double>();

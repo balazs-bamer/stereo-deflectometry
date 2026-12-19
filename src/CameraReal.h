@@ -13,8 +13,8 @@ protected:
     std::string mId;
 
 public:
-    CameraReal(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay)
-        : Camera(aNode, aNoise, aMirrorRef, aMirrorFit, aDisplay) {
+    CameraReal(YAML::Node const& aNode, Noise const& aNoise, MirrorThbs& aMirrorFit, Display& aDisplay)
+        : Camera(aNode, aNoise, aMirrorFit, aDisplay) {
             mId = YAML::requireKey(aNode, csYamlKeyId).as<std::string>();
             if(aNode.contains(csYamlKeySimulated)) {
                 throw YAML::RepresentationException(aNode[csYamlKeySimulated].Mark(), "Camera: simulated is only permitted in simulation");

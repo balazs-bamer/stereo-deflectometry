@@ -61,7 +61,6 @@ protected:
     static constexpr char csYamlKeyLongEdge[]            = "longEdge";
 
     Noise const&             mNoise;
-    Mirror&                  mMirrorRef;
     MirrorThbs&              mMirrorFit;
     Display&                 mDisplay;
     // ratio of upper band of CCD with definitely no view of the mirror.
@@ -105,7 +104,7 @@ protected:
     double                   mAmbientLight;
 
 public:
-    Camera(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay);
+    Camera(YAML::Node const& aNode, Noise const& aNoise, MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~Camera() = default;
 
     Camera(Camera&&) = delete;
