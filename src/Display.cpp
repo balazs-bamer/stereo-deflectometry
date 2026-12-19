@@ -12,12 +12,11 @@ Display::Display(YAML::Node const& aNode, Noise const& aNoise) : Device(aNode), 
         throw YAML::RepresentationException(aNode[csYamlKeyResolution].Mark(), "Display: resolution must be positive");
     }
     else {} // nothing to do
+    mContrast   = readSetting(aNode, csYamlKeyContrast);
+    mBrightness = readSetting(aNode, csYamlKeyBrightness);
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {
-        YAML::Node const nodeCalibration = aNode[csYamlKeyCalibration];
-        mContrast   = readSetting(nodeCalibration, csYamlKeyContrast);
-        mBrightness = readSetting(nodeCalibration, csYamlKeyBrightness);
-        readFunctions(nodeCalibration, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
+        readFunctions(aNode[csYamlKeyCalibration], mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
         mCalibrated = true;
     }
     else {} // nothing to do
@@ -35,10 +34,10 @@ double Display::readSetting(YAML::Node const& aNode, char const* const aKey) {
 
 void Display::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
+    aEmitter << YAML::Key << csYamlKeyContrast   << YAML::Value << YAML::exactPrecision() << mContrast
+             << YAML::Key << csYamlKeyBrightness << YAML::Value << YAML::exactPrecision() << mBrightness;
     if(mCalibrated) {
-        aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
-                 << YAML::Key << csYamlKeyContrast   << YAML::Value << YAML::exactPrecision() << mContrast
-                 << YAML::Key << csYamlKeyBrightness << YAML::Value << YAML::exactPrecision() << mBrightness;
+        aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap;
         exportFunctions(aEmitter, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
         aEmitter << YAML::EndMap;
     }

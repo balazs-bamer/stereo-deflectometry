@@ -107,6 +107,8 @@ display:
   resolution: [1920, 1080]  # HD, 1060 mm diagonal
   pixelSize: 0.481182327788
   bitDepth: 8
+  contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
+  brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
   simulated:  # ideal: flat, linear, uniform. The defects of the screen to simulate.
     blackLevel: 0  # added to the transferFunction output, relative to display white: 1 / contrast ratio. 0: ideal.
     surfaceDeviation:  # variables: world x and y on the screen. 0: flat.
@@ -128,8 +130,6 @@ display:
       coefficients: [1]
       rrmsError: 0
   calibration:  # ideal: flat, linear, uniform
-    contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
-    brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
     surfaceDeviation:  # variables: world x and y on the screen. 0: flat.
       degrees: [0, 0]
       xMins: [-461.694444, -259.597866]
