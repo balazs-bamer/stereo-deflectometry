@@ -25,6 +25,12 @@ camera:
   fullWell: 10000  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
   simulated:
     whiteElectronRate: 160000  # electrons per second in a pixel on the optical axis from display white via the mirror, here white gives 0.8 of full scale.
+    transferFunction:  # the response to simulate. Variable: the linear signal after clipping, full scale is 1. Result: the camera output in [0 : 1]. Here linear.
+      degrees: [1]
+      xMins: [0]
+      spanOriginals: [1]
+      coefficients: [0.5, 0.5]
+      rrmsError: 0
     frontFromSensor: 29.4179403  # front lens vertex from the sensor: focuses at conjugatePointZ
     openFstop: 3.45  # the f-stop of the fully open lens, at the stop radius below. fStop closes the stop from it.
     # The Tessar of the blueprint scaled to f = 24.83 mm: 25 degrees diagonal field of view on this sensor, f/3.45.
@@ -39,7 +45,13 @@ camera:
       - {roc: 0, radius: 3.07261585, thickness: 0.372342345, material: {type: AbbeVd, n_d: 1.52648, V_d: 51.4}}
       - {roc: 7.0745044, radius: 3.63648472, thickness: 1.98582584, material: {type: AbbeVd, n_d: 1.62377, V_d: 56.8998}}
       - {roc: -11.7213352, radius: 3.63648472, thickness: 21.1699989}
-  calibration:  # ideal: no vignetting, no distortion, flat field of focus, no blur
+  calibration:  # ideal: linear, no vignetting, no distortion, flat field of focus, no blur
+    transferFunction:  # variable: the camera output normed into [0 : 1]. Result: the linear signal, full scale is 1.
+      degrees: [1]
+      xMins: [0]
+      spanOriginals: [1]
+      coefficients: [0.5, 0.5]
+      rrmsError: 0
     vignetting:
       outer:
         degrees: [0, 0]

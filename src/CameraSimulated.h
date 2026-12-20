@@ -44,6 +44,10 @@ protected:
     // Electrons per second that a pixel on the optical axis collects from the display white seen via the mirror.
     // The white signal is then whiteElectronRate · exposure · 10^(gain/20) / fullWell.
     double                   mWhiteElectronRate;
+    // The camera's response to simulate, applied after clipping and before quantization, the counterpart of the
+    // display's simulated transfer function. The calibration's transferFunction is meant to invert it.
+    // input: the linear signal, full scale is 1, output: the camera output in [0 : 1]
+    PolynomApprox            mSimulatedTransferFunction;
     // Empty if the simulated node has no lens.
     std::vector<LensElement> mLensElements;
     // With a lens: the distance of the lens's front vertex from the sensor, along the optical axis.
@@ -54,8 +58,8 @@ protected:
     double                   mOpenFstop       = 0.;
 
 public:
-    // Reads the simulated node of aNode, which is required: whiteElectronRate, and optionally the lens with
-    // frontFromSensor and openFstop. Without the calibration code the calibration node is required too, because
+    // Reads the simulated node of aNode, which is required: whiteElectronRate and transferFunction, and optionally the
+    // lens with frontFromSensor and openFstop. Without the calibration code the calibration node is required too, because
     // nothing could calibrate the camera, so the simulation renders and reconstructs with the given one.
     CameraSimulated(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~CameraSimulated() = default;

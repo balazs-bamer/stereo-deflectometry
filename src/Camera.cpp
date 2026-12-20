@@ -38,6 +38,7 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, MirrorThbs& aMirror
     else {} // nothing to do
     if(aNode.contains(csYamlKeyCalibration)) {
         auto const nodeCalibration         = aNode[csYamlKeyCalibration];
+        auto const nodeTransferFunction    = YAML::requireKey(nodeCalibration, csYamlKeyTransferFunction);
         auto const nodeVignetting          = YAML::requireKey(nodeCalibration, csYamlKeyVignetting);
         auto const nodeVignettingOuter     = YAML::requireKey(nodeVignetting, csYamlKeyOuter);
         auto const nodeVignettingInner     = YAML::requireKey(nodeVignetting, csYamlKeyInner);
@@ -46,6 +47,7 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, MirrorThbs& aMirror
         auto const nodeConjugatePointX     = YAML::requireKey(nodeCalibration, csYamlKeyConjugatePointX);
         auto const nodeConjugatePointY     = YAML::requireKey(nodeCalibration, csYamlKeyConjugatePointY);
         auto const nodeConjugatePointZ     = YAML::requireKey(nodeCalibration, csYamlKeyConjugatePointZ);
+        mCorrectingTransferFunction = PolynomApprox(nodeTransferFunction);
         mVignettingOuter = PolynomApprox(nodeVignettingOuter);
         mVignettingInner = PolynomApprox(nodeVignettingInner);
         mEntrancePupilX  = PolynomApprox(nodeEntrancePupilX);
@@ -53,7 +55,10 @@ Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, MirrorThbs& aMirror
         mConjugatePointX = PolynomApprox(nodeConjugatePointX);
         mConjugatePointY = PolynomApprox(nodeConjugatePointY);
         mConjugatePointZ = PolynomApprox(nodeConjugatePointZ);
-        if(mVignettingOuter.getVariableCount() != 2u) {
+        if(mCorrectingTransferFunction.getVariableCount() != 1u) {
+            throw YAML::RepresentationException(nodeTransferFunction.Mark(), "Camera: transferFunction must have one variable");
+        }
+        else if(mVignettingOuter.getVariableCount() != 2u) {
             throw YAML::RepresentationException(nodeVignettingOuter.Mark(), "Camera: vignetting outer must have two variables");
         }
         else if(mVignettingInner.getVariableCount() != 2u) {
@@ -92,7 +97,9 @@ void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
-                 << YAML::Key << csYamlKeyVignetting << YAML::Value << YAML::BeginMap
+                 << YAML::Key << csYamlKeyTransferFunction << YAML::Value;
+        mCorrectingTransferFunction.exportTo(aEmitter);
+        aEmitter << YAML::Key << csYamlKeyVignetting << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyOuter << YAML::Value;
         mVignettingOuter.exportTo(aEmitter);
         aEmitter << YAML::Key << csYamlKeyInner << YAML::Value;

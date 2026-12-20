@@ -27,8 +27,10 @@ namespace deflectometry {
 // add shot noise: Poisson, variance = electrons     !only in simulation!
 // *= 10^(mGain / 20) / mFullWell: full scale is 1   !only in simulation!
 // clip at 1                                         !only in simulation!
+// apply mSimulatedTransferFunction                  !only in simulation!
 // quantize to mBitDepth                             !only in simulation!
 // norm the camera range into [0 : 1]                !only in real!
+// apply mCorrectingTransferFunction: linear signal, full scale is 1
 
 // OpenCVGrabber and V2L2:
 // With Z along the optical axis pointing out of the sensor toward the scene:
@@ -48,6 +50,7 @@ protected:
     static constexpr char csYamlKeyGain[]                = "gain";
     static constexpr char csYamlKeyFullWell[]            = "fullWell";
     static constexpr char csYamlKeySimulated[]           = "simulated";  // read by CameraSimulated
+    static constexpr char csYamlKeyTransferFunction[]    = "transferFunction";
     static constexpr char csYamlKeyVignetting[]          = "vignetting";
     static constexpr char csYamlKeyOuter[]               = "outer";
     static constexpr char csYamlKeyInner[]               = "inner";
@@ -80,6 +83,12 @@ protected:
     // simulated or real, calibrated or not. A simulated lens has its entrance pupil there, the sensor behind it.
     CoordinateTransform      mTransform2world;
     CoordinateTransform      mTransform2mirror;  // camera → mirror, derived from mTransform2world and the mirror's
+    // Linearizes the camera output, applied to every frame before decoding. A nonlinear response adds harmonics to the
+    // fringes like the display's gamma, but after the per-pixel scaling and the ambient light, so the display's
+    // pre-compensation can't remove it. It also bends the display's transfer function measured through the camera.
+    // Calibrated by stepping the exposure on a constant scene, because the collected light is proportional to it.
+    // input: the camera output normed into [0 : 1], output: the linear signal, full scale is 1
+    PolynomApprox            mCorrectingTransferFunction;
     // The polynomials below are valid for the actual focus and f-stop of the calibration.
     // Here the two 2-variable polynomials draw the outer and inner limit of the entrance pupil
     // with one variable the radial start on the sensor, the other variable the tangential

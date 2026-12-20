@@ -24,8 +24,14 @@ camera:
   exposure: 0.05  # exposure time in seconds, here 3 display refresh periods at 60 Hz. Only simulation uses it, for real only documentation.
   gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
   fullWell: 10000  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
-  calibration:  # ideal: no vignetting, no distortion, flat field of focus, no blur
-    # Variables of every polynomial: x right and y down in the image, in mm on the sensor from the image centre.
+  calibration:  # ideal: linear, no vignetting, no distortion, flat field of focus, no blur
+    transferFunction:  # variable: the camera output normed into [0 : 1]. Result: the linear signal, full scale is 1.
+      degrees: [1]
+      xMins: [0]
+      spanOriginals: [1]
+      coefficients: [0.5, 0.5]
+      rrmsError: 0
+    # Variables of the polynomials below: x right and y down in the image, in mm on the sensor from the image centre.
     vignetting:  # 1: nothing is vignetted.
       outer:
         degrees: [0, 0]

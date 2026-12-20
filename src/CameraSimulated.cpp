@@ -25,6 +25,12 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, Noise const& aNoise, M
         throw YAML::RepresentationException(nodeWhiteElectronRate.Mark(), "Camera: whiteElectronRate must be positive");
     }
     else {} // nothing to do
+    auto const nodeTransferFunction = YAML::requireKey(nodeSimulated, csYamlKeyTransferFunction);
+    mSimulatedTransferFunction = PolynomApprox(nodeTransferFunction);
+    if(mSimulatedTransferFunction.getVariableCount() != 1u) {
+        throw YAML::RepresentationException(nodeTransferFunction.Mark(), "Camera: simulated transferFunction must have one variable");
+    }
+    else {} // nothing to do
     YAML::Node const nodeFrontFromSensor = nodeSimulated[csYamlKeyFrontFromSensor];
     YAML::Node const nodeOpenFstop       = nodeSimulated[csYamlKeyOpenFstop];
     if(nodeSimulated.contains(csYamlKeyLens)) {
@@ -169,7 +175,9 @@ std::vector<CameraSimulated::LensElement> CameraSimulated::readLens(YAML::Node c
 void CameraSimulated::exportEntries(YAML::Emitter& aEmitter) const {
     Camera::exportEntries(aEmitter);
     aEmitter << YAML::Key << csYamlKeySimulated << YAML::Value << YAML::BeginMap
-             << YAML::Key << csYamlKeyWhiteElectronRate << YAML::Value << YAML::exactPrecision() << mWhiteElectronRate;
+             << YAML::Key << csYamlKeyWhiteElectronRate << YAML::Value << YAML::exactPrecision() << mWhiteElectronRate
+             << YAML::Key << csYamlKeyTransferFunction << YAML::Value;
+    mSimulatedTransferFunction.exportTo(aEmitter);
     if(!mLensElements.empty()) {
         aEmitter << YAML::Key << csYamlKeyFrontFromSensor << YAML::Value << YAML::exactPrecision() << mFrontFromSensor
                  << YAML::Key << csYamlKeyOpenFstop << YAML::Value << YAML::exactPrecision() << mOpenFstop
