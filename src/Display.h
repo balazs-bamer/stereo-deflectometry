@@ -47,7 +47,7 @@ protected:
     PolynomApprox mCorrectingTransferFunction{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
     // Perhaps not interesting. PSCP is not sensitive to luminance falloff.
     // input is the incidence [0 : pi/2], output is a factor in [0 : 1]
-    PolynomApprox mCorrectingLuminanceFalloff{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
+    PolynomApprox mCorrectingLuminanceFalloff{ {1.0}, {PolynomApprox::Var({0.0}, 1u)}};
 
     // What an ideal display shows: the intended relative luminance [0 : 1] of each pixel, CV_64FC1, mHeight rows and mWidth
     // columns.

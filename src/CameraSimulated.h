@@ -47,7 +47,7 @@ protected:
     // The camera's response to simulate, applied after clipping and before quantization, the counterpart of the
     // display's simulated transfer function. The calibration's transferFunction is meant to invert it.
     // input: the linear signal, full scale is 1, output: the camera output in [0 : 1]
-    PolynomApprox            mSimulatedTransferFunction;
+    PolynomApprox            mSimulatedTransferFunction{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
     // Empty if the simulated node has no lens.
     std::vector<LensElement> mLensElements;
     // With a lens: the distance of the lens's front vertex from the sensor, along the optical axis.

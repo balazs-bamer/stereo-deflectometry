@@ -88,7 +88,7 @@ protected:
     // pre-compensation can't remove it. It also bends the display's transfer function measured through the camera.
     // Calibrated by stepping the exposure on a constant scene, because the collected light is proportional to it.
     // input: the camera output normed into [0 : 1], output: the linear signal, full scale is 1
-    PolynomApprox            mCorrectingTransferFunction;
+    PolynomApprox            mCorrectingTransferFunction{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
     // The polynomials below are valid for the actual focus and f-stop of the calibration.
     // Here the two 2-variable polynomials draw the outer and inner limit of the entrance pupil
     // with one variable the radial start on the sensor, the other variable the tangential
