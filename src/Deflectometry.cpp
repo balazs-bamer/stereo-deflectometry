@@ -30,8 +30,8 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     mSimulation = YAML::requireKey(aNode, csYamlKeySimulation).as<bool>();
     auto const nodeWavelength = YAML::requireKey(aNode, csYamlKeyWavelength);
     mWavelength = nodeWavelength.as<double>();
-    if(std::isfinite(mWavelength) || !(mWavelength > csColorLimitBlue && mWavelength < csColorLimitRed)) {
-        throw YAML::RepresentationException(nodeWavelength.Mark(), "Wavelength must be positive.");
+    if(!std::isfinite(mWavelength) || !(mWavelength > csColorLimitBlue && mWavelength < csColorLimitRed)) {
+        throw YAML::RepresentationException(nodeWavelength.Mark(), "Wavelength must be in visible range.");
     }
     else {} // nothing to do
 

@@ -2,7 +2,8 @@
 // it again to a tmp2 file, as the application's load and save do. The tmp file must hold the same data as the
 // original, compared as YAML nodes, so comments, map order and formatting don't count. The two written files must be
 // identical. Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if a check
-// fails. A separate test checks that Deflectometry rejects a missing or wrong wavelength.
+// fails. Separate tests check that Deflectometry rejects a missing or wrong wavelength, and a calibration node
+// without its date.
 
 #include "Deflectometry.h"
 
@@ -206,18 +207,30 @@ std::string testName(::testing::TestParamInfo<fs::path> const& aInfo) {
 
 INSTANTIATE_TEST_SUITE_P(TestDirectory, YamlReadWrite, ::testing::ValuesIn(listYamlFiles()), testName);
 
-// The top-level wavelength is required, finite and positive. The file reads without the calibration code too.
-TEST(DeflectometryWavelength, IsRequiredAndPositive) {
+// The top-level wavelength is required and visible, between Deflectometry::csColorLimitBlue and csColorLimitRed. The file reads without the calibration code too.
+TEST(DeflectometryWavelength, IsRequiredAndVisible) {
   YAML::Node const original =
       YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / "idealSimulationPhase3ThbSpline.yaml").string());
   ASSERT_NO_THROW(deflectometry::Deflectometry{original});
   YAML::Node missing = YAML::Clone(original);
   missing.remove("wavelength");
   EXPECT_THROW(deflectometry::Deflectometry{missing}, YAML::RepresentationException);
-  for(std::string const wrong : {"0", "-0.00055", ".nan", ".inf"}) {
+  for(std::string const wrong : {"0", "-0.00055", ".nan", ".inf", "0.0003", "0.0008"}) {
     YAML::Node node = YAML::Clone(original);
     node["wavelength"] = wrong;
     EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << wrong;
+  }
+}
+
+// The camera's and the display's calibration node both need the date.
+TEST(DeflectometryCalibrationDate, IsRequired) {
+  YAML::Node const original =
+      YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / "idealSimulationPhase3ThbSpline.yaml").string());
+  for(std::string const device : {"camera", "display"}) {
+    YAML::Node node = YAML::Clone(original);
+    ASSERT_TRUE(node[device]["calibration"]["date"]) << device;
+    node[device]["calibration"].remove("date");
+    EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << device;
   }
 }
 

@@ -96,7 +96,7 @@ Outside the source tree: Eigen 5 (`EIGEN5_ROOT`), OpenCV, Qt, GoogleTest.
 ```
 Deflectometry                 orchestrator, owns all objects below
 Noise                         seeded noise, seed 0 = off
-Device                        resolution, pixelSize, bitDepth, wavelength, calibrated flag
+Device                        resolution, pixelSize, bitDepth, wavelength, calibrated flag and date
 ├── Display                   fringes into mContent, monitor settings, correcting functions
 │   ├── DisplayReal           drives a real display
 │   ├── DisplaySimulated      the display defects to simulate
@@ -309,4 +309,4 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | `display/calibration/transferFunction` | `Display::mCorrectingTransferFunction` | Gamma pre-compensation of the fringes, to suppress their harmonics. Essential with 3 steps, and it uses the 8-bit range evenly. If the panel's gamma depends on the viewing angle, no single pre-compensation fits every pixel; more phase steps protect then. |
 | `display/calibration/luminanceFalloff` | `Display::mCorrectingLuminanceFalloff` | The phase doesn't depend on it, since it scales every phase step of a pixel alike. Needed only where absolute intensity counts: comparing simulated with real images, quality masks, separating it from the camera's vignetting. |
 | (none) | `Deflectometry::mActualBlackImages` | A black frame per position, subtracted pixel by pixel (see Acquisition). |
-| `*/calibration/date` | (none) | Not read, so not written back. |
+| `camera/calibration/date`, `display/calibration/date` | `Device::mCalibrationDate` (`Timestamp`) | When the calibration was made, required in every calibration node. The geometry is recalibrated for every experiment, so the date shows whether a calibration belongs to the measurement. ISO 8601 to the second with the UTC offset, like 2026-12-05T18:49:57+01:00; the offset is kept, so the date is written back as read. A Z is read as +00:00. |

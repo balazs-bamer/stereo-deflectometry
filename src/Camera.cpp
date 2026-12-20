@@ -39,6 +39,7 @@ Camera::Camera(YAML::Node const& aNode, double const aWavelength, Noise const& a
     else {} // nothing to do
     if(aNode.contains(csYamlKeyCalibration)) {
         auto const nodeCalibration         = aNode[csYamlKeyCalibration];
+        mCalibrationDate = Timestamp::read(YAML::requireKey(nodeCalibration, csYamlKeyDate));
         auto const nodeTransferFunction    = YAML::requireKey(nodeCalibration, csYamlKeyTransferFunction);
         auto const nodeVignetting          = YAML::requireKey(nodeCalibration, csYamlKeyVignetting);
         auto const nodeVignettingOuter     = YAML::requireKey(nodeVignetting, csYamlKeyOuter);
@@ -98,6 +99,7 @@ void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
+                 << YAML::Key << csYamlKeyDate << YAML::Value << mCalibrationDate.toString()
                  << YAML::Key << csYamlKeyTransferFunction << YAML::Value;
         mCorrectingTransferFunction.exportTo(aEmitter);
         aEmitter << YAML::Key << csYamlKeyVignetting << YAML::Value << YAML::BeginMap

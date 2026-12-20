@@ -83,7 +83,7 @@ protected:
     // Reads the required monitor setting aKey from aNode, it must be finite and non-negative.
     static double readSetting(YAML::Node const& aNode, char const* const aKey);
     // The simulated node, read by DisplayFit, and the calibration node hold the same functions, read and written by
-    // these.
+    // these. The calibration node also has the date, which the simulated one lacks.
     static void readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDeviation,
                               PolynomApprox& aTransferFunction, PolynomApprox& aLuminanceFalloff);
     static void exportFunctions(YAML::Emitter& aEmitter, PolynomApprox const& aSurfaceDeviation,

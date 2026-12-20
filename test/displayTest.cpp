@@ -1,5 +1,5 @@
-// Display::renderFringes into Display::mContent, reading and writing the calibration node, DisplaySimulated reading
-// and writing the simulated node, and DisplayReal rejecting it. Without the calibration code DisplaySimulated requires
+// Display::renderFringes into Display::mContent, reading and writing the calibration node with its date,
+// DisplaySimulated reading and writing the simulated node, and DisplayReal rejecting it. Without the calibration code DisplaySimulated requires
 // the calibration node, so the tests of other entries give one.
 
 #include "DisplayReal.h"
@@ -30,9 +30,9 @@ std::string functionEntries(std::string const& aGamma) {
          " luminanceFalloff: {degrees: [0], xMins: [0], spanOriginals: [90], coefficients: [1]}";
 }
 
-// A calibration node.
+// A calibration node: the date and the functions.
 std::string calibration(std::string const& aGamma) {
-  return "{" + functionEntries(aGamma) + "}";
+  return "{date: 2026-12-05T18:49:57+01:00, " + functionEntries(aGamma) + "}";
 }
 
 // A simulated node: the functions and the black level.
@@ -249,13 +249,34 @@ TEST(Display, SimulatedFunctionsAreChecked) {
 TEST(Display, CalibrationFunctionsAreChecked) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   // surfaceDeviation with one variable instead of two
-  std::string const wrong = "{surfaceDeviation: {degrees: [0], xMins: [0], spanOriginals: [1], coefficients: [0]},"
+  std::string const wrong = "{date: 2026-12-05T18:49:57+01:00,"
+                            " surfaceDeviation: {degrees: [0], xMins: [0], spanOriginals: [1], coefficients: [0]},"
                             " transferFunction: {degrees: [1], xMins: [0], spanOriginals: [1],"
                             " coefficients: [0.5, 0.5]},"
                             " luminanceFalloff: {degrees: [0], xMins: [0], spanOriginals: [90], coefficients: [1]}}";
   EXPECT_THROW(deflectometry::DisplaySimulated(YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, bitDepth: 8, calibration: " + wrong +
                                                           "}"), csWavelength, noise),
                YAML::RepresentationException);
+}
+
+// The calibration node needs its date, written back as read. The simulated node has none.
+TEST(Display, CalibrationDateIsRequiredCheckedAndWritten) {
+  deflectometry::Noise const noise(YAML::Load("seed: 1"));
+  auto const display = [](std::string const& aDateEntry) {
+    return YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, bitDepth: 8, calibration: {" +
+                      aDateEntry + functionEntries("[0.5, 0.5]") + "}, simulated: " + simulated("[0.5, 0.5]") + "}");
+  };
+  deflectometry::DisplaySimulated const read(display("date: 2026-12-05T18:49:57-03:30, "), csWavelength, noise);
+  EXPECT_EQ(read.getCalibrationDate().toString(), "2026-12-05T18:49:57-03:30");
+  YAML::Node const out = exported(read);
+  ASSERT_TRUE(out["calibration"]["date"]);
+  EXPECT_EQ(out["calibration"]["date"].as<std::string>(), "2026-12-05T18:49:57-03:30");
+  EXPECT_FALSE(out["simulated"]["date"]);
+  EXPECT_THROW(deflectometry::DisplaySimulated(display(""), csWavelength, noise), YAML::RepresentationException);
+  for(std::string const wrong : {"2026-12-05", "2026-12-05 18:49:57+01:00", "2026-02-29T18:49:57+01:00", "[1, 2]"}) {
+    EXPECT_THROW(deflectometry::DisplaySimulated(display("date: " + wrong + ", "), csWavelength, noise),
+                 YAML::RepresentationException) << wrong;
+  }
 }
 
 TEST(Display, RealRejectsSimulated) {

@@ -18,7 +18,9 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
     mBrightness = readSetting(aNode, csYamlKeyBrightness);
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {
-        readFunctions(aNode[csYamlKeyCalibration], mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
+        YAML::Node const nodeCalibration = aNode[csYamlKeyCalibration];
+        mCalibrationDate = Timestamp::read(YAML::requireKey(nodeCalibration, csYamlKeyDate));
+        readFunctions(nodeCalibration, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
         mCalibrated = true;
     }
     else {} // nothing to do
@@ -39,7 +41,8 @@ void Display::exportEntries(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::Key << csYamlKeyContrast   << YAML::Value << YAML::exactPrecision() << mContrast
              << YAML::Key << csYamlKeyBrightness << YAML::Value << YAML::exactPrecision() << mBrightness;
     if(mCalibrated) {
-        aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap;
+        aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
+                 << YAML::Key << csYamlKeyDate << YAML::Value << mCalibrationDate.toString();
         exportFunctions(aEmitter, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
         aEmitter << YAML::EndMap;
     }

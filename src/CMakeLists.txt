@@ -259,6 +259,8 @@ add_library(deflectometryCore STATIC
     PhaseMeasure3.h
     Progress.h
     Progress.cpp
+    Timestamp.h
+    Timestamp.cpp
     Types.h
     mathUtil.cpp
     mathUtil.h

@@ -46,7 +46,7 @@ camera:
       - {roc: -47.19759779330464, radius: 14.642815, thickness: 85.243965130}
   # Must be present during deflectometry.
   calibration:
-    date: 2026-12-05T18:49:57+01:00
+    date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second
     transferFunction:  # linearizes every frame before decoding. Variable: the camera output normed into [0 : 1]. Result: the linear signal, full scale is 1.
       degrees: [5]
       xMins: [0]
@@ -177,7 +177,7 @@ display:
       coefficients: [0.6218853253555481, -0.2953954683818688, 0.07015114125832998, -0.011107533054440004, 0.0013337573720136825, -0.00012647965158025035]
       rrmsError: 1.991413248718523e-08
   calibration:
-    date: 2026-12-05T18:49:57+01:00
+    date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second
     surfaceDeviation:
       degrees: [4, 2]
       xMins: [0, -1]

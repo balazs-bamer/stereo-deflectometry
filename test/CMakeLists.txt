@@ -2,7 +2,8 @@ include(GoogleTest)
 
 # One executable per test source, all linking the same libraries. deflectometryCore holds
 # yamlHelpers.cpp and passes on Eigen (through G+Smo) and yaml-cpp, as its headers include them.
-foreach(test IN ITEMS displayTest polynomApproxAccuracyTest polynomApproxEvalTest polynomApproxYamlTest progressTest)
+foreach(test IN ITEMS displayTest polynomApproxAccuracyTest polynomApproxEvalTest polynomApproxYamlTest progressTest
+                     timestampTest)
     add_executable(${test} ${test}.cpp)
     target_link_libraries(${test} PRIVATE
         deflectometryCore
