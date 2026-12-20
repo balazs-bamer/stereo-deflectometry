@@ -149,7 +149,7 @@ mirror:
   fit:
     radius: 25
     # fit mirror will save here, making re-reading impossible
-display:
+display:                   # Philips 42PFL7606K/02, LCD data source: https://tvparcalari.com/philips-42pfl7606-42pfl7666-tv-ledleri
   resolution: [1920, 1080] # width, height
   pixelSize: 0.4845 # in mm
   bitDepth: 8  # bits per colour channel the display shows
