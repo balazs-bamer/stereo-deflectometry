@@ -7,9 +7,9 @@
 
 namespace deflectometry {
 
-CameraSimulated::CameraSimulated(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit,
-                                 Display& aDisplay)
-    : Camera(aNode, aNoise, aMirrorFit, aDisplay)
+CameraSimulated::CameraSimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise, Mirror& aMirrorRef,
+                                 MirrorThbs& aMirrorFit, Display& aDisplay)
+    : Camera(aNode, aWavelength, aNoise, aMirrorFit, aDisplay)
     , mMirrorRef(aMirrorRef) {
 #ifndef USE_CALIBRATION
     if(!aNode.contains(csYamlKeyCalibration)) {

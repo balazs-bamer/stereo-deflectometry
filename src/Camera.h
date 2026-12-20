@@ -62,6 +62,8 @@ protected:
     static constexpr char csYamlKeySpread[]              = "spread";
     static constexpr char csYamlKeyMiddle[]              = "middle";
     static constexpr char csYamlKeyLongEdge[]            = "longEdge";
+    // The Gaussian fitted to the Airy pattern has σ = 0.21·λ / NA = 0.42·λ·N.
+    static constexpr double csAirySigmaFactor            = 0.42;
 
     Noise const&             mNoise;
     MirrorThbs&              mMirrorFit;
@@ -107,13 +109,16 @@ protected:
     // Both the PSF's Gaussian σ, in mm on the sensor
     // Vary the spread with the square of the distance from the centre, because astigmatism and field curvature grow that way: σ(r) = middle + (longEdge − middle)·(r / r_edge)².
     // These will be used to jitter the conjugate point during bundle raytracing
-    // to simulate aberrations and diffraction.
+    // to simulate aberrations and diffraction. Rendering through the simulated lens uses its traced aberrations and
+    // getDiffractionSpread() instead.
     double                   mSpreadMiddle   = 0.;  // blur in the middle of the image
     double                   mSpreadLongEdge = 0.;  // blur at the long edge of the image
     double                   mAmbientLight;
 
 public:
-    Camera(YAML::Node const& aNode, Noise const& aNoise, MirrorThbs& aMirrorFit, Display& aDisplay);
+    // aWavelength: see Device.
+    Camera(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise, MirrorThbs& aMirrorFit,
+           Display& aDisplay);
     virtual ~Camera() = default;
 
     Camera(Camera&&) = delete;
@@ -122,6 +127,13 @@ public:
     void operator=(const Camera&) = delete;
 
     void setAmbientLight(double const aAmbientLight) { mAmbientLight = aAmbientLight; }
+
+    // The Gaussian σ of the diffraction blur on the sensor in mm, at best focus: 0.42·λ·N with N = mFstop, about 0.8 µm
+    // at f/3.45 and 550 nm. Strictly N is the working f-number N·(1 + m/p), with the magnification m and the pupil
+    // magnification p, a few % more at our distances, within the 5–10 % that the spread needs. A rendering through
+    // the simulated lens adds it, because geometric tracing lacks it. The calibrated spread already contains it, so
+    // this is its lower bound.
+    double getDiffractionSpread() const { return csAirySigmaFactor * mWavelength * mFstop; }
 
     void exportEntries(YAML::Emitter& aEmitter) const override;
 

@@ -28,16 +28,22 @@ namespace deflectometry {
 // TODO for camera and display construction, distinguish between calibration and real run.
 Deflectometry::Deflectometry(YAML::Node const& aNode) {
     mSimulation = YAML::requireKey(aNode, csYamlKeySimulation).as<bool>();
+    auto const nodeWavelength = YAML::requireKey(aNode, csYamlKeyWavelength);
+    mWavelength = nodeWavelength.as<double>();
+    if(std::isfinite(mWavelength) || !(mWavelength > csColorLimitBlue && mWavelength < csColorLimitRed)) {
+        throw YAML::RepresentationException(nodeWavelength.Mark(), "Wavelength must be positive.");
+    }
+    else {} // nothing to do
 
     auto const nodeNoise = YAML::requireKey(aNode, csYamlKeyNoise);
     mNoise = std::make_unique<Noise>(nodeNoise);
 
     auto const nodeDisplay = YAML::requireKey(aNode, csYamlKeyDisplay);
     if(mSimulation) {
-        mDisplay = std::make_unique<DisplaySimulated>(nodeDisplay, *mNoise);
+        mDisplay = std::make_unique<DisplaySimulated>(nodeDisplay, mWavelength, *mNoise);
     }
     else {
-        mDisplay = std::make_unique<DisplayReal>(nodeDisplay, *mNoise);
+        mDisplay = std::make_unique<DisplayReal>(nodeDisplay, mWavelength, *mNoise);
     }
 
     auto const nodeMirror = YAML::requireKey(aNode, csYamlKeyMirror);
@@ -73,10 +79,10 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
 
     auto const nodeCamera = YAML::requireKey(aNode, csYamlKeyCamera);
     if(mSimulation) {
-        mCamera = std::make_unique<CameraSimulated>(nodeCamera, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
+        mCamera = std::make_unique<CameraSimulated>(nodeCamera, mWavelength, *mNoise, *mMirrorRef, *mMirrorFit, *mDisplay);
     }
     else {
-        mCamera = std::make_unique<CameraReal>(nodeCamera, *mNoise, *mMirrorFit, *mDisplay);
+        mCamera = std::make_unique<CameraReal>(nodeCamera, mWavelength, *mNoise, *mMirrorFit, *mDisplay);
     }
     mMirrorFit->setCamera(mCamera.get());
 
@@ -183,6 +189,7 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
 
     aEmitter << YAML::BeginMap
              << YAML::Key << csYamlKeySimulation << YAML::Value << mSimulation
+             << YAML::Key << csYamlKeyWavelength << YAML::Value << YAML::exactPrecision() << mWavelength
              << YAML::Key << csYamlKeyNoise << YAML::Value;
     mNoise->exportTo(aEmitter);
     aEmitter << YAML::Key << csYamlKeyPhaseMeasure << YAML::Value << YAML::BeginMap

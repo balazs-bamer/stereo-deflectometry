@@ -15,7 +15,10 @@ namespace deflectometry {
 
 class Deflectometry final {
 private:
+    static constexpr double csColorLimitBlue         = 0.0004;  // both in mm
+    static constexpr double csColorLimitRed          = 0.0007;
     static constexpr char csYamlKeySimulation[]      = "simulation";
+    static constexpr char csYamlKeyWavelength[]      = "wavelength";
     static constexpr char csYamlKeyNoise[]           = "noise";
     static constexpr char csYamlKeyPhaseMeasure[]    = "phaseMeasure";
     static constexpr char csYamlKeyType[]            = "type";
@@ -41,6 +44,8 @@ private:
     std::unique_ptr<MirrorThbs>             mMirrorFit;
     std::unique_ptr<Camera>                 mCamera;
     bool                                    mSimulation;
+    // The effective wavelength in mm, given to the camera and the display, see Device::mWavelength.
+    double                                  mWavelength;
     // Only used in initial version of simulation. Later even simulation will rely on estimated values.
     CameraPositions                         mCameraPositions;
     bool                                    mHasCameraPositions = false;  // read, so they are written back

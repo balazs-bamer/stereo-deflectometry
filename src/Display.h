@@ -54,7 +54,8 @@ protected:
     cv::Mat       mContent;
 
 public:
-    Display(YAML::Node const& aNode, Noise const& aNoise);
+    // aWavelength: see Device.
+    Display(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise);
     virtual ~Display() = default;
 
     Display(Display&&) = delete;

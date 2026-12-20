@@ -5,6 +5,7 @@
 # edge. The two cameras look down at the mirror from further in front, and see the bottom of the screen directly in
 # the top of their images. The reflections of the mirror cover 13.6 % of the screen for each camera.
 simulation: true
+wavelength: 0.00055  # 550 nm: the effective wavelength, the display white weighted by the camera's sensitivity
 noise:
   seed: 0  # off
 phaseMeasure:

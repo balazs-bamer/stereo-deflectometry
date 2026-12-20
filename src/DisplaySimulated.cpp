@@ -3,7 +3,8 @@
 
 namespace deflectometry {
 
-DisplaySimulated::DisplaySimulated(YAML::Node const& aNode, Noise const& aNoise) : Display(aNode, aNoise) {
+DisplaySimulated::DisplaySimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise)
+    : Display(aNode, aWavelength, aNoise) {
 #ifndef USE_CALIBRATION
     if(!aNode.contains(csYamlKeyCalibration)) {
         throw YAML::RepresentationException(aNode.Mark(),

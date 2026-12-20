@@ -7,7 +7,9 @@
 
 namespace deflectometry {
 
-Display::Display(YAML::Node const& aNode, Noise const& aNoise) : Device(aNode), mNoise(aNoise) {
+Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise)
+    : Device(aNode, aWavelength)
+    , mNoise(aNoise) {
     if(mWidth == 0u || mHeight == 0u) {
         throw YAML::RepresentationException(aNode[csYamlKeyResolution].Mark(), "Display: resolution must be positive");
     }

@@ -96,7 +96,7 @@ Outside the source tree: Eigen 5 (`EIGEN5_ROOT`), OpenCV, Qt, GoogleTest.
 ```
 Deflectometry                 orchestrator, owns all objects below
 Noise                         seeded noise, seed 0 = off
-Device                        resolution, pixelSize, bitDepth, calibrated flag
+Device                        resolution, pixelSize, bitDepth, wavelength, calibrated flag
 ├── Display                   fringes into mContent, monitor settings, correcting functions
 │   ├── DisplayReal           drives a real display
 │   ├── DisplaySimulated      the display defects to simulate
@@ -233,6 +233,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
   - This holds for narrow-field lenses with mild vignetting (20–25° field). There is no separate vignetting map on the sensor.
   - The rest of the étendue is cos⁴ of the calibrated ray's angle to the axis: 5 % at 9.3°, 9 % at 12.1°.
 - **PSF by jitter, not by convolution.** For each pupil sample, the sensor point is jittered uniformly over the pixel area and by a Gaussian of σ(r) from `spread`; the conjugate point is evaluated there.
+  - Rendering through the private simulated lens, the traced bundle supplies the aberrations, so the Gaussian is diffraction alone: σ = 0.42·λ·N, with λ = `wavelength` and N = `fStop` (`Camera::getDiffractionSpread()`). The lens is traced at the same λ. Then the simulated truth has every part that the calibrated `spread` is meant to recover.
   - It is a Monte Carlo estimate of the convolution, without extra rays.
   - A σ that varies across the field costs nothing.
   - Mirror edges come out right, because jittered rays that miss the mirror contribute nothing.
@@ -276,6 +277,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | YAML node | Class::member | Reason |
 | --- | --- | --- |
 | `simulation` | `Deflectometry::mSimulation` | One file format for both modes. It selects the simulated or the real camera and display; the reconstruction is the same. |
+| `wavelength` | `Deflectometry::mWavelength` → `Device::mWavelength` | The effective wavelength in mm, 0.00055 (550 nm) in the files: the display white weighted by the camera's sensitivity. Required. Top level, because camera and display must use the same one. It sets the diffraction blur, σ ≈ 0.42·λ·N, the wavelength the simulated lens is traced at, and later the cover glass's refraction. 50 nm off changes σ by 9 %, about the accuracy `spread` needs. |
 | `noise/seed` | `Noise::mSeed` | Reproducible noise, so a changed result comes from a changed code or file. 0 turns it off. |
 | `phaseMeasure/type` | `Deflectometry::mPhaseMeasure` | 3 is public. N-step shifting is blind to harmonics up to N−2: 3 steps see the 2nd harmonic of a nonlinear response, 7 steps suppress up to the 5th. More frames cost little time, but give drift more chance. |
 | `phaseMeasure/dual` | `PhaseMeasureDual::mFrequencies`, `mPhaseShiftCounts` | Two fringe frequencies unwrap the phase: the coarse one picks the period, the fine one gives the precision. Whole periods over the screen make scattered light the same in every phase step, so it cancels. |
@@ -297,7 +299,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | `camera/calibration/vignetting/outer`, `inner` | `Camera::mVignettingOuter`, `mVignettingInner` | The two curves bounding each pixel's bundle on the entrance pupil, for rendering. 5–10 % accuracy is enough. |
 | `camera/calibration/entrancePupilX`, `Y` | `Camera::mEntrancePupilX`, `mEntrancePupilY` | Where the pixel's ray crosses the pupil plane Z = 0: the centroid of the visible pupil. Pupil aberration and vignetting move it by hundreds of µm at the field edge, and a vignetting model can't predict that to the needed 1 µm. So it is stored, not computed. |
 | `camera/calibration/conjugatePointX`, `Y`, `Z` | `Camera::mConjugatePointX`, `mConjugatePointY`, `mConjugatePointZ` | The point imaged sharply on the pixel. With the pupil crossing it fixes the ray: a per-pixel ray model, not a pinhole with distortion, so it holds all the distortion. X and Y need µrad accuracy, Z only mm. All five are polynomials of the sensor position (x, y). Z needs both, not only the radius: a 0.1° sensor tilt tilts the focus surface by about 3°. |
-| `camera/calibration/spread/middle`, `longEdge` | `Camera::mSpreadMiddle`, `mSpreadLongEdge` | The PSF's Gaussian σ on the sensor, for what the stigmatic bundle lacks at best focus: aberrations and diffraction (σ ≈ 0.42·λ·N, about 1.8 µm at f/8). Not defocus, which the bundle produces. σ, because independent sources add in quadrature. In mm, like all lengths, so it doesn't change with `pixelSize`. It grows with r², as astigmatism and field curvature do. |
+| `camera/calibration/spread/middle`, `longEdge` | `Camera::mSpreadMiddle`, `mSpreadLongEdge` | The PSF's Gaussian σ on the sensor, for what the stigmatic bundle lacks at best focus: aberrations and diffraction (σ ≈ 0.42·λ·N with λ = `wavelength` and N = `fStop`: about 0.8 µm at f/3.45, 1.8 µm at f/8). Diffraction alone is its lower bound. Not defocus, which the bundle produces. σ, because independent sources add in quadrature. In mm, like all lengths, so it doesn't change with `pixelSize`. It grows with r², as astigmatism and field curvature do. |
 | (none) | `Camera::mTransform2world`, `mTransform2mirror` | The camera pose. Its origin is the entrance pupil centre, simulated or real. |
 | `display/resolution`, `pixelSize`, `bitDepth` | `Device` members | As for the camera. `DisplayReal` also quantizes its pre-compensated output. |
 | `display/contrast`, `brightness` | `Display::mContrast`, `mBrightness` | Monitor menu settings in the monitor's own scale (DDC/CI VCP 0x12 and 0x10). The transfer function and black level are valid only with them. Documentation only; a check at the start of a run could catch a changed setting. |

@@ -19,11 +19,16 @@ protected:
     uint32_t mWidth;
     uint32_t mHeight;
     double   mPixelSize; // mm
+    // The effective wavelength in mm: the display white weighted by the camera's sensitivity. The top-level wavelength
+    // key, read by Deflectometry, because camera and display must use the same one. The camera's diffraction blur and
+    // the simulated lens's refraction depend on it, later the display's cover glass too.
+    double   mWavelength;
     uint32_t mBitDepth;  // bits per pixel of the camera image, or per colour channel of the display, 1..16
     bool     mCalibrated = false;
 
 public:
-    Device(YAML::Node const& aNode);
+    // aWavelength is the effective wavelength in mm, positive. It isn't part of aNode, nor written by exportTo().
+    Device(YAML::Node const& aNode, double const aWavelength);
     virtual ~Device() = default;
 
     Device(Device&&) = delete;
@@ -31,11 +36,12 @@ public:
     void operator=(Device&&) = delete;
     void operator=(const Device&) = delete;
 
-    uint32_t getWidth()     const { return mWidth; }
-    uint32_t getHeight()    const { return mHeight; }
-    double   getPixelSize() const { return mPixelSize; }
-    uint32_t getBitDepth()  const { return mBitDepth; }
-    bool     isCalibrated() const { return mCalibrated; }
+    uint32_t getWidth()      const { return mWidth; }
+    uint32_t getHeight()     const { return mHeight; }
+    double   getPixelSize()  const { return mPixelSize; }
+    double   getWavelength() const { return mWavelength; }
+    uint32_t getBitDepth()   const { return mBitDepth; }
+    bool     isCalibrated()  const { return mCalibrated; }
 
     // Write what the constructors read. exportTo() writes one YAML map at the emitter's current position,
     // exportEntries() only the keys and values, into the map open there. A subclass adds its own keys in

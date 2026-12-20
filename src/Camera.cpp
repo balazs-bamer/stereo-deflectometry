@@ -5,8 +5,9 @@
 
 namespace deflectometry {
 
-Camera::Camera(YAML::Node const& aNode, Noise const& aNoise, MirrorThbs& aMirrorFit, Display& aDisplay)
-    : Device(aNode)
+Camera::Camera(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise, MirrorThbs& aMirrorFit,
+               Display& aDisplay)
+    : Device(aNode, aWavelength)
     , mNoise(aNoise)
     , mMirrorFit(aMirrorFit)
     , mDisplay(aDisplay) {

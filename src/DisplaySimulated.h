@@ -28,7 +28,7 @@ protected:
 public:
     // Without the calibration code the calibration node is required, because nothing could calibrate the display, so
     // the simulation reconstructs with the given one.
-    DisplaySimulated(YAML::Node const& aNode, Noise const& aNoise);
+    DisplaySimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise);
     virtual ~DisplaySimulated() = default;
 
     Values      getPixels(Rays const& aRaysInWorldSpace) const { return {}; } // TODO
@@ -37,7 +37,7 @@ public:
     void        renderGammaCalibrationPattern() override {} // TODO
     void        renderLuminanceFalloffCalibrationPattern() override {} // TODO
     void        renderSurfaceDeviationCalibrationPattern() override {} // TODO
-    
+
     // Adds the simulated node, as read, to what the display writes.
     void exportEntries(YAML::Emitter& aEmitter) const override;
 

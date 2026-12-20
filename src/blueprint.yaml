@@ -1,5 +1,6 @@
 # every length is in mm
 simulation: true # or false if real
+wavelength: 0.00055  # 550 nm: the effective wavelength, the display white weighted by the camera's sensitivity
 noise:
   seed: 12345   # if 0, off
 phaseMeasure:

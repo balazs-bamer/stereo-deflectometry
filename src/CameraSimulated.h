@@ -61,7 +61,8 @@ public:
     // Reads the simulated node of aNode, which is required: whiteElectronRate and transferFunction, and optionally the
     // lens with frontFromSensor and openFstop. Without the calibration code the calibration node is required too, because
     // nothing could calibrate the camera, so the simulation renders and reconstructs with the given one.
-    CameraSimulated(YAML::Node const& aNode, Noise const& aNoise, Mirror& aMirrorRef, MirrorThbs& aMirrorFit, Display& aDisplay);
+    CameraSimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise, Mirror& aMirrorRef,
+                    MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~CameraSimulated() = default;
 
     // Writes what Camera writes, then the simulated node as read.

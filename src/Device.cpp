@@ -7,8 +7,9 @@
 
 namespace deflectometry {
 
-Device::Device(YAML::Node const& aNode)
-: mPixelSize(YAML::requireKey(aNode, csYamlKeyPixelSize).as<double>()) {
+Device::Device(YAML::Node const& aNode, double const aWavelength)
+: mPixelSize(YAML::requireKey(aNode, csYamlKeyPixelSize).as<double>())
+, mWavelength(aWavelength) {
     auto const nodeResolution = YAML::requireKey(aNode, csYamlKeyResolution);
     auto const resolution = nodeResolution.as<std::vector<uint32_t>>();
     if(resolution.size() != 2u) {

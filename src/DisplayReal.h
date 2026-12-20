@@ -9,7 +9,8 @@ namespace deflectometry {
 // TODO turn off display light sensor
 class DisplayReal : public Display {
 public:
-    DisplayReal(YAML::Node const& aNode, Noise const& aNoise) : Display(aNode, aNoise) {
+    DisplayReal(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise)
+        : Display(aNode, aWavelength, aNoise) {
         if(aNode.contains(csYamlKeySimulated)) {
             throw YAML::RepresentationException(aNode[csYamlKeySimulated].Mark(), "Display: simulated is only permitted in simulation");
         }
