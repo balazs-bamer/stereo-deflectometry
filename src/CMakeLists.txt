@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21) # find_path(... NO_CACHE)
 
-project(deflectometryGui LANGUAGES CXX)
+project(deflectometryGui LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23) # only for our code, itom keeps its own C++17
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
