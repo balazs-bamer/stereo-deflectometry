@@ -20,7 +20,7 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
     if(aNode.contains(csYamlKeyCalibration)) {
         YAML::Node const nodeCalibration = aNode[csYamlKeyCalibration];
         mCalibrationDate = Timestamp::read(YAML::requireKey(nodeCalibration, csYamlKeyDate));
-        readModel(nodeCalibration, mCorrectingCoverThickness, mCorrectingSurfaceDeviation, mCorrectingTransferFunction,
+        readModel(nodeCalibration, mCalibratedCoverThickness, mCalibratedSurfaceDeviation, mCorrectingTransferFunction,
                   mCorrectingLuminanceFalloff);
         mCalibrated = true;
     }
@@ -44,7 +44,7 @@ void Display::exportEntries(YAML::Emitter& aEmitter) const {
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyDate << YAML::Value << mCalibrationDate.toString();
-        exportModel(aEmitter, mCorrectingCoverThickness, mCorrectingSurfaceDeviation, mCorrectingTransferFunction,
+        exportModel(aEmitter, mCalibratedCoverThickness, mCalibratedSurfaceDeviation, mCorrectingTransferFunction,
                     mCorrectingLuminanceFalloff);
         aEmitter << YAML::EndMap;
     }

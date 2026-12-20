@@ -23,7 +23,7 @@ protected:
     PolynomApprox mSimulatedLuminanceFalloff{ {1.0}, {PolynomApprox::Var({0.0}, 0u)}};
     // Added to the output of mSimulatedTransferFunction, relative to display white: 1 / contrast ratio, in [0 : 1).
     double        mBlackLevel = 0.;
-    // The glass over the emitting layer, as in Display::mCorrectingCoverThickness.
+    // The glass over the emitting layer, as in Display::mCalibratedCoverThickness.
     double        mSimulatedCoverThickness = 0.;
     bool          mSimulatedRead = false;
 

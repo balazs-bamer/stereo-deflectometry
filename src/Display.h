@@ -13,7 +13,8 @@
 namespace deflectometry {
 
 // Display signal path:
-// mContent
+// apply cover glass thickness shift and on incoming ray
+// get the appropriate pixel from mContent
 // apply mCorrectingTransferFunction (pre-compensation)
 // quantization to mBitDepth (simulation) or *=(2^mBitDepth-1) (real)
 // apply mSimulatedTransferFunction !only in simulation!
@@ -40,10 +41,10 @@ protected:
     double        mBrightness = 0.;
     // The thickness in mm of the glass over the emitting layer, of refractive index 1.5. Its refraction moves the pixel
     // an oblique ray sees sideways.
-    double        mCorrectingCoverThickness = 0.;
+    double        mCalibratedCoverThickness = 0.;
     // This surface is tested for hit instead of the imagined ideal plane during ray backtracing.
     // Variables and result in world coordinates X, Y | Z
-    PolynomApprox mCorrectingSurfaceDeviation{ {0.0}, {
+    PolynomApprox mCalibratedSurfaceDeviation{ {0.0}, {
         PolynomApprox::Var({0.0}, 0u),
         PolynomApprox::Var({0.0}, 0u)}};
     // This is applied just before rendering.
