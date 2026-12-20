@@ -130,8 +130,8 @@ mirror:
   fit:
     radius: 80
 display:
-  resolution: [1920, 1080]  # HD, 1060 mm diagonal
-  pixelSize: 0.481182327788
+  resolution: [1920, 1080]
+  pixelSize: 0.4845
   bitDepth: 8
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.

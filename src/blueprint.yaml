@@ -151,7 +151,7 @@ mirror:
     # fit mirror will save here, making re-reading impossible
 display:
   resolution: [1920, 1080] # width, height
-  pixelSize: 0.5 # in mm
+  pixelSize: 0.4845 # in mm
   bitDepth: 8  # bits per colour channel the display shows
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
