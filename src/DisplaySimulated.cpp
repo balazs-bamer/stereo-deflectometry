@@ -15,8 +15,8 @@ DisplaySimulated::DisplaySimulated(YAML::Node const& aNode, double const aWavele
     if(aNode.contains(Display::csYamlKeySimulated)) {
         mSimulatedRead = true;
         YAML::Node const nodeSimulated = aNode[Display::csYamlKeySimulated];
-        Display::readFunctions(nodeSimulated, mSimulatedSurfaceDeviation,
-                               mSimulatedTransferFunction, mSimulatedLuminanceFalloff);
+        Display::readModel(nodeSimulated, mSimulatedCoverThickness, mSimulatedSurfaceDeviation,
+                           mSimulatedTransferFunction, mSimulatedLuminanceFalloff);
         auto const nodeBlackLevel = YAML::requireKey(nodeSimulated, csYamlKeyBlackLevel);
         mBlackLevel = nodeBlackLevel.as<double>();
         if(!(mBlackLevel >= 0. && mBlackLevel < 1.)) {
@@ -32,8 +32,8 @@ void DisplaySimulated::exportEntries(YAML::Emitter& aEmitter) const {
     if(mSimulatedRead) {
         aEmitter << YAML::Key << Display::csYamlKeySimulated << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyBlackLevel << YAML::Value << YAML::exactPrecision() << mBlackLevel;
-        Display::exportFunctions(aEmitter, mSimulatedSurfaceDeviation, mSimulatedTransferFunction,
-                                 mSimulatedLuminanceFalloff);
+        Display::exportModel(aEmitter, mSimulatedCoverThickness, mSimulatedSurfaceDeviation, mSimulatedTransferFunction,
+                             mSimulatedLuminanceFalloff);
         aEmitter << YAML::EndMap;
     }
     else {} // nothing to do

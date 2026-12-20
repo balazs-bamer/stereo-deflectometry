@@ -14,19 +14,20 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
         throw YAML::RepresentationException(aNode[csYamlKeyResolution].Mark(), "Display: resolution must be positive");
     }
     else {} // nothing to do
-    mContrast   = readSetting(aNode, csYamlKeyContrast);
-    mBrightness = readSetting(aNode, csYamlKeyBrightness);
+    mContrast   = readNonNegative(aNode, csYamlKeyContrast);
+    mBrightness = readNonNegative(aNode, csYamlKeyBrightness);
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {
         YAML::Node const nodeCalibration = aNode[csYamlKeyCalibration];
         mCalibrationDate = Timestamp::read(YAML::requireKey(nodeCalibration, csYamlKeyDate));
-        readFunctions(nodeCalibration, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
+        readModel(nodeCalibration, mCorrectingCoverThickness, mCorrectingSurfaceDeviation, mCorrectingTransferFunction,
+                  mCorrectingLuminanceFalloff);
         mCalibrated = true;
     }
     else {} // nothing to do
 }
 
-double Display::readSetting(YAML::Node const& aNode, char const* const aKey) {
+double Display::readNonNegative(YAML::Node const& aNode, char const* const aKey) {
     auto const   nodeSetting = YAML::requireKey(aNode, aKey);
     double const result      = nodeSetting.as<double>();
     if(!(std::isfinite(result) && result >= 0.)) {
@@ -43,14 +44,16 @@ void Display::exportEntries(YAML::Emitter& aEmitter) const {
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyDate << YAML::Value << mCalibrationDate.toString();
-        exportFunctions(aEmitter, mCorrectingSurfaceDeviation, mCorrectingTransferFunction, mCorrectingLuminanceFalloff);
+        exportModel(aEmitter, mCorrectingCoverThickness, mCorrectingSurfaceDeviation, mCorrectingTransferFunction,
+                    mCorrectingLuminanceFalloff);
         aEmitter << YAML::EndMap;
     }
     else {} // nothing to do
 }
 
-void Display::readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDeviation, PolynomApprox& aTransferFunction,
-                            PolynomApprox& aLuminanceFalloff) {
+void Display::readModel(YAML::Node const& aNode, double& aCoverThickness, PolynomApprox& aSurfaceDeviation,
+                        PolynomApprox& aTransferFunction, PolynomApprox& aLuminanceFalloff) {
+    aCoverThickness = readNonNegative(aNode, csYamlKeyCoverThickness);
     auto const nodeSurfaceDeviation = YAML::requireKey(aNode, csYamlKeySurfaceDeviation);
     auto const nodeTransferFunction  = YAML::requireKey(aNode, csYamlKeyTransferFunction);
     auto const nodeLuminanceFalloff = YAML::requireKey(aNode, csYamlKeyLuminanceFalloff);
@@ -69,9 +72,10 @@ void Display::readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDevi
     else {} // nothing to do
 }
 
-void Display::exportFunctions(YAML::Emitter& aEmitter, PolynomApprox const& aSurfaceDeviation,
-                              PolynomApprox const& aTransferFunction, PolynomApprox const& aLuminanceFalloff) {
-    aEmitter << YAML::Key << csYamlKeySurfaceDeviation << YAML::Value;
+void Display::exportModel(YAML::Emitter& aEmitter, double const aCoverThickness, PolynomApprox const& aSurfaceDeviation,
+                          PolynomApprox const& aTransferFunction, PolynomApprox const& aLuminanceFalloff) {
+    aEmitter << YAML::Key << csYamlKeyCoverThickness   << YAML::Value << YAML::exactPrecision() << aCoverThickness
+             << YAML::Key << csYamlKeySurfaceDeviation << YAML::Value;
     aSurfaceDeviation.exportTo(aEmitter);
     aEmitter << YAML::Key << csYamlKeyTransferFunction << YAML::Value;
     aTransferFunction.exportTo(aEmitter);

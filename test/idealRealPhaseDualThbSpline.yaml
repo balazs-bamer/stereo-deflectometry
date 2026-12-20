@@ -94,6 +94,7 @@ display:
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
   calibration:  # ideal: flat, linear, uniform
     date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second
+    coverThickness: 0  # mm of glass over the emitting layer, refractive index 1.5. 0: none.
     surfaceDeviation:  # variables: world x and y on the screen. 0: flat.
       degrees: [0, 0]
       xMins: [-461.694444, -259.597866]

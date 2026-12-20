@@ -158,6 +158,7 @@ display:                   # Philips 42PFL7606K/02, LCD data source: https://tvp
   # Must be present during deflectometry.
   simulated:  # These are functions describing the defects to be simulated.
     blackLevel: 0.001  # added to the transferFunction output, relative to display white: 1 / contrast ratio, here 1000:1.
+    coverThickness: 0.9  # mm of glass over the emitting layer, refractive index 1.5. Typical LCD: 0.7 mm colour filter glass and a 0.2 mm polarizer.
     surfaceDeviation:
       degrees: [4, 2]
       xMins: [0, -1]
@@ -178,6 +179,7 @@ display:                   # Philips 42PFL7606K/02, LCD data source: https://tvp
       rrmsError: 1.991413248718523e-08
   calibration:
     date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second
+    coverThickness: 0.9  # mm of glass over the emitting layer, refractive index 1.5
     surfaceDeviation:
       degrees: [4, 2]
       xMins: [0, -1]
@@ -196,4 +198,3 @@ display:                   # Philips 42PFL7606K/02, LCD data source: https://tvp
       spanOriginals: [9.5]
       coefficients: [0.6218853253555481, -0.2953954683818688, 0.07015114125832998, -0.011107533054440004, 0.0013337573720136825, -0.00012647965158025035]
       rrmsError: 1.991413248718523e-08
-    # TODO later screen cover refraction if I figure out how to measure it.

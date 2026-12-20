@@ -1,5 +1,5 @@
 // Display::renderFringes into Display::mContent, reading and writing the calibration node with its date,
-// DisplaySimulated reading and writing the simulated node, and DisplayReal rejecting it. Without the calibration code DisplaySimulated requires
+// DisplaySimulated reading and writing the simulated node, the cover thickness in both, and DisplayReal rejecting it. Without the calibration code DisplaySimulated requires
 // the calibration node, so the tests of other entries give one.
 
 #include "DisplayReal.h"
@@ -22,22 +22,23 @@ constexpr int    csWidth      = 8;
 constexpr int    csHeight     = 4;
 constexpr double csWavelength = 0.00055;  // mm
 
-// The three functions of a simulated or a calibration node, without the braces. aGamma is the coefficient list of
-// transferFunction, so the two nodes can differ.
-std::string functionEntries(std::string const& aGamma) {
-  return "surfaceDeviation: {degrees: [0, 0], xMins: [-2, -1], spanOriginals: [4, 2], coefficients: [0]},"
+// The model of a simulated or a calibration node, without the braces: the cover thickness and the three functions.
+// aGamma is the coefficient list of transferFunction, so the two nodes can differ.
+std::string modelEntries(std::string const& aGamma, std::string const& aCoverThickness = "0.9") {
+  return "coverThickness: " + aCoverThickness + ","
+         " surfaceDeviation: {degrees: [0, 0], xMins: [-2, -1], spanOriginals: [4, 2], coefficients: [0]},"
          " transferFunction: {degrees: [1], xMins: [0], spanOriginals: [1], coefficients: " + aGamma + "},"
          " luminanceFalloff: {degrees: [0], xMins: [0], spanOriginals: [90], coefficients: [1]}";
 }
 
-// A calibration node: the date and the functions.
+// A calibration node: the date and the model.
 std::string calibration(std::string const& aGamma) {
-  return "{date: 2026-12-05T18:49:57+01:00, " + functionEntries(aGamma) + "}";
+  return "{date: 2026-12-05T18:49:57+01:00, " + modelEntries(aGamma) + "}";
 }
 
-// A simulated node: the functions and the black level.
+// A simulated node: the black level and the model.
 std::string simulated(std::string const& aGamma, std::string const& aBlackLevel = "0") {
-  return "{blackLevel: " + aBlackLevel + ", " + functionEntries(aGamma) + "}";
+  return "{blackLevel: " + aBlackLevel + ", " + modelEntries(aGamma) + "}";
 }
 
 // A calibration entry to append to a display node, for the tests of the other entries.
@@ -143,7 +144,7 @@ TEST(Display, BlackLevelIsReadCheckedAndWritten) {
     EXPECT_THROW(deflectometry::DisplaySimulated(YAML::Load(start + simulated("[0.5, 0.5]", wrong) + calibrationEntry() + "}"), csWavelength, noise),
                  YAML::RepresentationException) << wrong;
   }
-  EXPECT_THROW(deflectometry::DisplaySimulated(YAML::Load(start + "{" + functionEntries("[0.5, 0.5]") + "}" + calibrationEntry() + "}"),
+  EXPECT_THROW(deflectometry::DisplaySimulated(YAML::Load(start + "{" + modelEntries("[0.5, 0.5]") + "}" + calibrationEntry() + "}"),
                                                csWavelength, noise),
                YAML::RepresentationException);
 }
@@ -236,7 +237,7 @@ TEST(Display, SimulatedNeedsCalibrationOnlyWithoutTheCalibrationCode) {
 TEST(Display, SimulatedFunctionsAreChecked) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   // transferFunction with two variables instead of one
-  std::string const wrong = "{blackLevel: 0, surfaceDeviation: {degrees: [0, 0], xMins: [-2, -1],"
+  std::string const wrong = "{blackLevel: 0, coverThickness: 0.9, surfaceDeviation: {degrees: [0, 0], xMins: [-2, -1],"
                             " spanOriginals: [4, 2], coefficients: [0]},"
                             " transferFunction: {degrees: [0, 0], xMins: [0, 0], spanOriginals: [1, 1],"
                             " coefficients: [1]},"
@@ -249,7 +250,7 @@ TEST(Display, SimulatedFunctionsAreChecked) {
 TEST(Display, CalibrationFunctionsAreChecked) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   // surfaceDeviation with one variable instead of two
-  std::string const wrong = "{date: 2026-12-05T18:49:57+01:00,"
+  std::string const wrong = "{date: 2026-12-05T18:49:57+01:00, coverThickness: 0.9,"
                             " surfaceDeviation: {degrees: [0], xMins: [0], spanOriginals: [1], coefficients: [0]},"
                             " transferFunction: {degrees: [1], xMins: [0], spanOriginals: [1],"
                             " coefficients: [0.5, 0.5]},"
@@ -264,7 +265,7 @@ TEST(Display, CalibrationDateIsRequiredCheckedAndWritten) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   auto const display = [](std::string const& aDateEntry) {
     return YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, bitDepth: 8, calibration: {" +
-                      aDateEntry + functionEntries("[0.5, 0.5]") + "}, simulated: " + simulated("[0.5, 0.5]") + "}");
+                      aDateEntry + modelEntries("[0.5, 0.5]") + "}, simulated: " + simulated("[0.5, 0.5]") + "}");
   };
   deflectometry::DisplaySimulated const read(display("date: 2026-12-05T18:49:57-03:30, "), csWavelength, noise);
   EXPECT_EQ(read.getCalibrationDate().toString(), "2026-12-05T18:49:57-03:30");
@@ -276,6 +277,30 @@ TEST(Display, CalibrationDateIsRequiredCheckedAndWritten) {
   for(std::string const wrong : {"2026-12-05", "2026-12-05 18:49:57+01:00", "2026-02-29T18:49:57+01:00", "[1, 2]"}) {
     EXPECT_THROW(deflectometry::DisplaySimulated(display("date: " + wrong + ", "), csWavelength, noise),
                  YAML::RepresentationException) << wrong;
+  }
+}
+
+// Both nodes need their own cover thickness, finite and non-negative, written back where it was read.
+TEST(Display, CoverThicknessIsRequiredCheckedAndWritten) {
+  deflectometry::Noise const noise(YAML::Load("seed: 1"));
+  auto const display = [](std::string const& aSimulatedThickness, std::string const& aCalibrationThickness) {
+    return YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, bitDepth: 8,"
+                      " simulated: {blackLevel: 0, " + modelEntries("[0.5, 0.5]", aSimulatedThickness) + "},"
+                      " calibration: {date: 2026-12-05T18:49:57+01:00, " + modelEntries("[0.5, 0.5]", aCalibrationThickness) + "}}");
+  };
+  YAML::Node const out = exported(deflectometry::DisplaySimulated(display("1.1", "0"), csWavelength, noise));
+  EXPECT_EQ(out["simulated"]["coverThickness"].as<double>(), 1.1);
+  EXPECT_EQ(out["calibration"]["coverThickness"].as<double>(), 0.);
+  for(std::string const wrong : {"-0.1", ".nan", ".inf", "abc"}) {
+    EXPECT_THROW(deflectometry::DisplaySimulated(display(wrong, "0.9"), csWavelength, noise), YAML::RepresentationException)
+        << "simulated " << wrong;
+    EXPECT_THROW(deflectometry::DisplaySimulated(display("0.9", wrong), csWavelength, noise), YAML::RepresentationException)
+        << "calibration " << wrong;
+  }
+  for(std::string const missing : {"simulated", "calibration"}) {
+    YAML::Node node = display("0.9", "0.9");
+    node[missing].remove("coverThickness");
+    EXPECT_THROW(deflectometry::DisplaySimulated(node, csWavelength, noise), YAML::RepresentationException) << missing;
   }
 }
 

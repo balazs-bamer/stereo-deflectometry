@@ -26,6 +26,7 @@ namespace deflectometry {
 class Display : public Device {
 protected:
     static constexpr char csYamlKeySimulated[]        = "simulated";
+    static constexpr char csYamlKeyCoverThickness[]   = "coverThickness";
     static constexpr char csYamlKeySurfaceDeviation[] = "surfaceDeviation";
     static constexpr char csYamlKeyTransferFunction[] = "transferFunction";
     static constexpr char csYamlKeyLuminanceFalloff[] = "luminanceFalloff";
@@ -37,6 +38,9 @@ protected:
     // only with these. Only documentation.
     double        mContrast   = 0.;
     double        mBrightness = 0.;
+    // The thickness in mm of the glass over the emitting layer, of refractive index 1.5. Its refraction moves the pixel
+    // an oblique ray sees sideways.
+    double        mCorrectingCoverThickness = 0.;
     // This surface is tested for hit instead of the imagined ideal plane during ray backtracing.
     // Variables and result in world coordinates X, Y | Z
     PolynomApprox mCorrectingSurfaceDeviation{ {0.0}, {
@@ -80,14 +84,15 @@ public:
     virtual void        renderSurfaceDeviationCalibrationPattern() = 0;
 
 protected:
-    // Reads the required monitor setting aKey from aNode, it must be finite and non-negative.
-    static double readSetting(YAML::Node const& aNode, char const* const aKey);
-    // The simulated node, read by DisplayFit, and the calibration node hold the same functions, read and written by
-    // these. The calibration node also has the date, which the simulated one lacks.
-    static void readFunctions(YAML::Node const& aNode, PolynomApprox& aSurfaceDeviation,
-                              PolynomApprox& aTransferFunction, PolynomApprox& aLuminanceFalloff);
-    static void exportFunctions(YAML::Emitter& aEmitter, PolynomApprox const& aSurfaceDeviation,
-                                PolynomApprox const& aTransferFunction, PolynomApprox const& aLuminanceFalloff);
+    // Reads the required number aKey from aNode, it must be finite and non-negative.
+    static double readNonNegative(YAML::Node const& aNode, char const* const aKey);
+    // The simulated node, read by DisplayFit, and the calibration node hold the same model: the cover thickness and the
+    // three functions, read and written by these. The calibration node also has the date, the simulated one the black
+    // level.
+    static void readModel(YAML::Node const& aNode, double& aCoverThickness, PolynomApprox& aSurfaceDeviation,
+                          PolynomApprox& aTransferFunction, PolynomApprox& aLuminanceFalloff);
+    static void exportModel(YAML::Emitter& aEmitter, double const aCoverThickness, PolynomApprox const& aSurfaceDeviation,
+                            PolynomApprox const& aTransferFunction, PolynomApprox const& aLuminanceFalloff);
 };
 
 } // namespace deflectometry
