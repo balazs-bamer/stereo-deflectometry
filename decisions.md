@@ -20,8 +20,10 @@ Capture, decoding and the fit are still TODOs in the code. Where this file descr
   - Brightness and contrast variations cancel in the phase: vignetting, the mirror's reflectance, the LCD's angle-dependent brightness.
   - Only a nonlinear response hurts. It adds harmonics to the fringes, and N-step phase shifting is blind only to harmonics up to order N−2.
   - Coded patterns stay useful for unwrapping (Gray code) and as an independent cross-check.
-- **Focus between the mirror and the display.**
+- **Focus on the mirror.**
   - Each pixel should see one small mirror patch. Focused on the reflection, a pixel averages the slopes over a larger patch: small defects and the mirror's edge smear, and a varying curvature biases the average.
+  - Focused on the mirror, a pixel's light cone meets it in one point with one normal, so the blur on the screen is the same for every test piece (see Moiré). Focused farther, the curvature spreads the mirror patch on the screen by about 2L/R, R the radius of curvature: for a strongly curved piece, the fringes would lose their contrast.
+  - Focus and f-stop are set once for the setup, not for each test piece.
   - Blur on the screen side only lowers the fringe contrast. It also suppresses moiré between screen and camera pixels.
   - A curved mirror has no single image plane of the screen anyway: its virtual image lies at different distances, and is astigmatic on a freeform.
   - The aperture sets the balance. Stopping down keeps fringe contrast and depth of field over a deep mirror, but costs light and adds diffraction.
@@ -128,21 +130,25 @@ PolynomApprox                 every calibrated function
 1. **Fixed settings.**
    - Focus and `fStop` stay fixed between calibration and measurement, because the camera's calibration polynomials are valid only for them. Both move the rays by far more than the µrad budget:
      - refocusing by 0.01 mm of lens travel turns the rays at the image edge by 66–84 µrad, and moves the entrance pupil;
-     - the f-number moves where a pixel's ray crosses the pupil plane. For the test lens, at the image edge, that crossing sits 16 µm off centre at f/8 and 256 µm at f/3.45. 1 µm there is 1.26 µrad at the 794 mm focus;
+     - the f-number moves where a pixel's ray crosses the pupil plane. For the test lens, at the image edge, that crossing sits 16 µm off centre at f/8 and 256 µm at f/3.45. The ray pivots about the point in focus, so with the focus on the mirror at 514 mm, 1 µm there tilts it by 1.95 µrad;
      - a focus variable in the polynomials was rejected, because the rays would need the lens position to 0.15 µm.
    - The monitor's `contrast` and `brightness` stay fixed for the same reason: the display's transfer function and black level belong to them.
      - Content-dependent features are off: dynamic contrast, local dimming, eco mode, the ambient light sensor. They would change the backlight between patterns.
      - The monitor's gamma stays at its default; the calibrated transfer function handles it.
    - The display warms up for 30–60 min. Its luminance drifts meanwhile, and thermal expansion moves the pixels by µm.
-   - The exposure is a whole number of display refresh periods, to avoid beating with flicker: 0.05 s is 3 periods at 60 Hz. On a 6-bit panel with temporal dithering (FRC), it must also be a whole number of dither cycles.
-   - The display runs at full brightness, because many backlights use PWM below it.
-   - The camera gain stays at 0 dB. Gain adds no photons: the signal-to-noise ratio is set by the shot noise. If white saturates, the exposure gets shorter by whole refresh periods or the lens gets an ND filter; the display settings never change for that.
+   - Flicker between phase steps must stay below 0.1 % of the frame mean, checked at the brightness and exposure actually used.
+     - Backlight PWM is the usual cause.
+     - Not seeing artifacts proves nothing. A global-shutter camera shows PWM only as the whole frame getting brighter or darker from one frame to the next, and 0.1 % is far below what the eye notices.
+   - The display runs at a brightness that passes the check. Full brightness is the fallback, because many backlights use PWM only below it.
+   - The exposure defaults to whole display refresh periods: 0.05 s is 3 periods at 60 Hz. A backlight modulated in step with the frame rate then gives every frame the same light.
+   - Temporal dithering (FRC) is minor. It exists only on panels that dither, it moves single pixels by ±1 code in an alternating pattern, and a camera pixel averages several screen pixels.
+   - The camera gain stays at 0 dB. Gain adds no photons: the signal-to-noise ratio is set by the shot noise. If white saturates, the exposure gets shorter, as far as the flicker check allows, or the lens gets an ND filter; the display settings never change for that.
    - The room lights are off and the surroundings matte black.
 2. **Calibration before every experiment**, with the private code.
    - It writes `camera/calibration` and `display/calibration`.
    - Accuracy needed:
-     - the pixels' rays: µrad, so their pupil crossings to about 1 µm;
-     - the focus depth: only mm, since the depth of field is about 50 mm;
+     - the pixels' rays: µrad, so their pupil crossings to about 0.5 µm;
+     - the focus depth: only about a tenth of the depth of field. An error there slides the conjugate point along its own ray, so it only changes the bundle's width, by the same fraction of the in-focus blur at any f-stop;
      - the bundle shape (vignetting, spread): only 5–10 %, since it affects only the contrast and a small phase bias.
    - In simulation, the goptical lens and `display/simulated` stand in for the real devices.
 3. **Acquisition**, for each of the 2 camera positions:
@@ -291,14 +297,14 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | `camera/id` | `CameraReal::mId` | Selects the V4L2 device. |
 | `camera/directCalibrationViewBand` | `Camera::mDirectCalibrationViewBand` | The top band sees the screen directly: the camera pose of every run, the stereo pose, and a drift check. |
 | `camera/fStop` | `Camera::mFstop` | Fixed between calibration and measurement, because it moves the pixels' pupil crossings. It balances contrast and depth of field against light and diffraction. |
-| `camera/exposure`, `gain`, `fullWell` | `Camera::mExposure`, `mGain`, `mFullWell` | The simulation uses them for signal and shot noise. For real runs they are documentation. The exposure is a whole number of refresh periods. Gain is in dB as in GenICam; one ISO doubling is +6 dB. `fullWell` is the EMVA 1288 saturation capacity at 0 dB, a datasheet value, so negative gain is rejected. |
+| `camera/exposure`, `gain`, `fullWell` | `Camera::mExposure`, `mGain`, `mFullWell` | The simulation uses them for signal and shot noise. For real runs they are documentation. The exposure must pass the flicker check; whole refresh periods are the default. Gain is in dB as in GenICam; one ISO doubling is +6 dB. `fullWell` is the EMVA 1288 saturation capacity at 0 dB, a datasheet value, so negative gain is rejected. |
 | `camera/simulated/whiteElectronRate` | `CameraSimulated::mWhiteElectronRate` | Not a setting but the setup's light budget: display luminance × mirror reflectance × lens transmission / fStop² × pixel area × quantum efficiency. Measured on the real setup and copied in, so the simulated shot noise matches. It scales with 1/fStop² and with the mirror's reflectance (about 4 % for bare glass, 90 % for aluminium). |
 | `camera/simulated/transferFunction` | `CameraSimulated::mSimulatedTransferFunction` | The camera response to simulate, so that the simulation can calibrate its correction. |
 | `camera/simulated/lens`, `frontFromSensor`, `openFstop` | `CameraSimulated::mLensElements`, `mFrontFromSensor`, `mOpenFstop` → `CameraFit::mLens` | The true lens for simulated calibration, a public design of a similar type. `frontFromSensor`, the front vertex's distance from the sensor, sets the focus by hand. The stop radius is scaled by `openFstop`/`fStop`. The public code reads and writes them, so they survive a save. |
 | `camera/calibration/transferFunction` | `Camera::mCorrectingTransferFunction` | Linearizes the frames before anything else. The display's pre-compensation can't remove a camera nonlinearity (see the signal paths). Industrial cameras are typically linear within 1 %, which is still about 10 mrad with 3 steps. |
 | `camera/calibration/vignetting/outer`, `inner` | `Camera::mVignettingOuter`, `mVignettingInner` | The two curves bounding each pixel's bundle on the entrance pupil, for rendering. 5–10 % accuracy is enough. |
 | `camera/calibration/entrancePupilX`, `Y` | `Camera::mEntrancePupilX`, `mEntrancePupilY` | Where the pixel's ray crosses the pupil plane Z = 0: the centroid of the visible pupil. Pupil aberration and vignetting move it by hundreds of µm at the field edge, and a vignetting model can't predict that to the needed 1 µm. So it is stored, not computed. |
-| `camera/calibration/conjugatePointX`, `Y`, `Z` | `Camera::mConjugatePointX`, `mConjugatePointY`, `mConjugatePointZ` | The point imaged sharply on the pixel. With the pupil crossing it fixes the ray: a per-pixel ray model, not a pinhole with distortion, so it holds all the distortion. X and Y need µrad accuracy, Z only mm. All five are polynomials of the sensor position (x, y). Z needs both, not only the radius: a 0.1° sensor tilt tilts the focus surface by about 3°. |
+| `camera/calibration/conjugatePointX`, `Y`, `Z` | `Camera::mConjugatePointX`, `mConjugatePointY`, `mConjugatePointZ` | The point imaged sharply on the pixel. With the pupil crossing it fixes the ray: a per-pixel ray model, not a pinhole with distortion, so it holds all the distortion. Across the ray the point needs µrad accuracy; along it, Z needs only about a tenth of the depth of field. All five are polynomials of the sensor position (x, y). Z needs both, not only the radius: a 0.1° sensor tilt tilts the focus surface by about 2°. |
 | `camera/calibration/spread/middle`, `longEdge` | `Camera::mSpreadMiddle`, `mSpreadLongEdge` | The PSF's Gaussian σ on the sensor, for what the stigmatic bundle lacks at best focus: aberrations and diffraction (σ ≈ 0.42·λ·N with λ = `wavelength` and N = `fStop`: about 0.8 µm at f/3.45, 1.8 µm at f/8). Diffraction alone is its lower bound. Not defocus, which the bundle produces. σ, because independent sources add in quadrature. In mm, like all lengths, so it doesn't change with `pixelSize`. It grows with r², as astigmatism and field curvature do. |
 | (none) | `Camera::mTransform2world`, `mTransform2mirror` | The camera pose. Its origin is the entrance pupil centre, simulated or real. |
 | `display/resolution`, `pixelSize`, `bitDepth` | `Device` members | As for the camera. `DisplayReal` also quantizes its pre-compensated output. |

@@ -20,9 +20,9 @@ camera:
   resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
   pixelSize: 0.00345
   bitDepth: 12
-  directCalibrationViewBand: 0.3  # the mirror starts at 34.0 % of the image height, the screen's bottom edge is at 13.5-27.9 %
-  fStop: 3.45  # the f-stop of the calibration and the experiment.
-  exposure: 0.05  # exposure time in seconds, here 3 display refresh periods at 60 Hz. Only simulation uses it, for real only documentation.
+  directCalibrationViewBand: 0.3  # the mirror starts at 33.1 % of the image height, the screen's bottom edge is at 12.5-26.9 %
+  fStop: 8  # the f-stop of the calibration and the experiment.
+  exposure: 0.25  # exposure time in seconds, here 15 display refresh periods at 60 Hz. Only simulation uses it, for real only documentation.
   gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
   fullWell: 10000  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
   calibration:  # ideal: linear, no vignetting, no distortion, flat field of focus, no blur
@@ -59,23 +59,23 @@ camera:
       spanOriginals: [8.4456, 7.0656]
       coefficients: [0]
       rrmsError: 0
-    conjugatePointX:  # the sensor point magnified by 1 / 0.032357, without distortion
+    conjugatePointX:  # the sensor point magnified by 1 / 0.050884, without distortion
       degrees: [1, 0]
       xMins: [-4.2228, -3.5328]
       spanOriginals: [8.4456, 7.0656]
-      coefficients: [0, 130.505894074]
+      coefficients: [0, 82.989572614]
       rrmsError: 0
     conjugatePointY:
       degrees: [0, 1]
       xMins: [-4.2228, -3.5328]
       spanOriginals: [8.4456, 7.0656]
-      coefficients: [0, 109.181401579]
+      coefficients: [0, 69.429184932]
       rrmsError: 0
-    conjugatePointZ:  # along the optical axis from the entrance pupil: pupil-mirror 513.9 + half of mirror-screen 559.8
+    conjugatePointZ:  # along the optical axis from the entrance pupil: focused on the mirror, the pupil-mirror distance 513.9
       degrees: [0, 0]
       xMins: [-4.2228, -3.5328]
       spanOriginals: [8.4456, 7.0656]
-      coefficients: [793.8]
+      coefficients: [513.9]
       rrmsError: 0
     spread:  # blur in the middle and at the long edge of the image
       middle:   0
