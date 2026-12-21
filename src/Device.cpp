@@ -21,9 +21,8 @@ Device::Device(YAML::Node const& aNode, double const aWavelength)
     mPixelSize = YAML::requireKey(aNode, csYamlKeyPixelSize).as<double>();
     auto const nodeBitDepth = YAML::requireKey(aNode, csYamlKeyBitDepth);
     mBitDepth = nodeBitDepth.as<uint32_t>();
-    if(mBitDepth == 0u || mBitDepth > csMaxBitDepth) {
-        throw YAML::RepresentationException(nodeBitDepth.Mark(), "Device: bitDepth must be between 1 and " +
-                                                                 std::to_string(csMaxBitDepth));
+    if(mBitDepth < csBitDepthMin || mBitDepth > csBitDepthMax) {
+        throw YAML::RepresentationException(nodeBitDepth.Mark(), "Device: invalid bitDepth");
     }
     else {} // nothing to do
 }

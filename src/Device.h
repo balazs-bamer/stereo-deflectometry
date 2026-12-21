@@ -17,7 +17,8 @@ protected:
     static constexpr char csYamlKeyBitDepth[]         = "bitDepth";
     static constexpr char csYamlKeyCalibration[]      = "calibration";
     static constexpr char csYamlKeyDate[]             = "date";  // in the calibration node
-    static constexpr uint32_t csMaxBitDepth           = 16u;
+    static constexpr uint32_t csBitDepthMin           =  8u;
+    static constexpr uint32_t csBitDepthMax           = 16u;
 
     uint32_t  mWidth;
     uint32_t  mHeight;

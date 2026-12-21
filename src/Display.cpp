@@ -14,6 +14,12 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
         throw YAML::RepresentationException(aNode[csYamlKeyResolution].Mark(), "Display: resolution must be positive");
     }
     else {} // nothing to do
+    if(mBitDepth != csBitDepthMin) {
+        auto const nodeBitDepth = YAML::requireKey(aNode, csYamlKeyBitDepth);
+        throw YAML::RepresentationException(nodeBitDepth.Mark(), "Display: no other bit depth supported now than " +
+                                                                 std::to_string(csBitDepthMin));
+    }
+    else {} // nothing to do 
     mContrast   = readNonNegative(aNode, csYamlKeyContrast);
     mBrightness = readNonNegative(aNode, csYamlKeyBrightness);
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
