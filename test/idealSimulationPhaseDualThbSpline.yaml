@@ -135,6 +135,7 @@ display:
   bitDepth: 8
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
+  settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
   simulated:  # flat and uniform, with the panel's datasheet response and black level. The defects of the screen to simulate.
     blackLevel: 0.0006  # added to the transferFunction output, relative to display white: 1 / contrast ratio. Datasheet: 1667:1.
     coverThickness: 0  # mm of glass over the emitting layer, refractive index 1.5. 0: none.

@@ -154,7 +154,7 @@ PolynomApprox                 every calibrated function
 3. **Acquisition**, for each of the 2 camera positions:
    - a black frame (`mActualBlackImages`), subtracted pixel by pixel from the measurement images. It removes the sensor offset, the ambient light and the display's black level. The black level depends on the viewing angle, so it differs per pixel and a scalar won't do;
    - then the fringe sequence of the `PhaseMeasure`: `Display::renderFringes()`, then `Camera::capture()`.
-   - A pattern counts as shown only once it is stable on the panel: after the buffer swap, the monitor's input lag and the liquid crystal's response, about 2–3 frames.
+   - A pattern counts as shown only once it is stable on the panel: after the buffer swap, the monitor's input lag and the liquid crystal's response. The capture waits `display/settleTime` after each pattern change.
 4. **Decoding.**
    - Each frame is first linearized with the camera's `transferFunction`.
    - Each camera position gives a `PhaseMap`: per pixel the screen point, the modulation and a validity flag.
@@ -271,7 +271,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 ## Open
 
 - `Deflectometry` may split into `acquire()` and `reconstruct()`, with a saved dataset between them: capture once, reconstruct many times.
-- itom's `GLDisplay` switches patterns asynchronously, with vsync off, 8-bit textures and X11-only placement. A display plugin of our own would fix these: vsync, waiting for the frame swap plus a settle delay, full screen on a chosen monitor, optionally 10 bits.
+- itom's `GLDisplay` switches patterns asynchronously, with vsync off, 8-bit textures and X11-only placement. A display plugin of our own would fix these: vsync, waiting for the frame swap plus the settle time, full screen on a chosen monitor, optionally 10 bits.
 - The screen's cover glass is read and written (`coverThickness`), but nothing refracts at it yet: the rendering and the backtrace still see the bare pixels.
 - Visualization: a VTK view in the GUI, and optionally a glTF export for Blender. Field-of-view pyramids from the real backtrace rays of the border pixels.
 - Whether the direct-view band pins the pose down to the µrad level is a simulation question. The band should be as large and spread as possible, ideally overlapping the screen region the reflections use.
@@ -293,7 +293,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | `mirror/reference/thbSpline` | `Deflectometry::mMirrorRef` (`MirrorThbs`), `CameraSimulated::mMirrorRef` | Simulation only: the true mirror. Real runs ignore it. Same format as the fit. |
 | `mirror/reference/zernike` | `MirrorZernike` (private) | Analytic test surfaces in the OSA/ANSI convention. Opticians' language, but global, so only for references and diagnostics. |
 | `mirror/fit` | `Deflectometry::mMirrorFit`: `MirrorThbs::mRadius`, `mValidRadius`, `mSurface` | The measured mirror, a cubic THB height field (see above). `radius`: rays outside the aperture are rejected. `validRadius`: the surface is trusted only where data was fitted. A spline in the input is rejected; the fit writes its result here. |
-| `camera/resolution`, `pixelSize`, `bitDepth` | `Device::mWidth`, `mHeight`, `mPixelSize`, `mBitDepth` | Shared by camera and display. The bit depth is 1..16. 12 camera bits make quantization negligible next to the shot noise. |
+| `camera/resolution`, `pixelSize`, `bitDepth` | `Device::mWidth`, `mHeight`, `mPixelSize`, `mBitDepth` | Shared by camera and display. The bit depth is 8..16; the display supports only 8 for now. 12 camera bits make quantization negligible next to the shot noise. |
 | `camera/id` | `CameraReal::mId` | Selects the V4L2 device. |
 | `camera/directCalibrationViewBand` | `Camera::mDirectCalibrationViewBand` | The top band sees the screen directly: the camera pose of every run, the stereo pose, and a drift check. |
 | `camera/fStop` | `Camera::mFstop` | Fixed between calibration and measurement, because it moves the pixels' pupil crossings. It balances contrast and depth of field against light and diffraction. |
@@ -309,6 +309,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | (none) | `Camera::mTransform2world`, `mTransform2mirror` | The camera pose. Its origin is the entrance pupil centre, simulated or real. |
 | `display/resolution`, `pixelSize`, `bitDepth` | `Device` members | As for the camera. `DisplayReal` also quantizes its pre-compensated output. |
 | `display/contrast`, `brightness` | `Display::mContrast`, `mBrightness` | Monitor menu settings in the monitor's own scale (DDC/CI VCP 0x12 and 0x10). The transfer function and black level are valid only with them. Documentation only; a check at the start of a run could catch a changed setting. |
+| `display/settleTime` | `Display::mSettleTime` | The wait in seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A frame captured too early mixes two patterns, which biases the phase. 0.1 s in the files is a starting value until measured. Only the real display waits; the simulation only writes it back. Required, finite and non-negative. |
 | `display/simulated/blackLevel` | `DisplaySimulated::mBlackLevel` | 1 / contrast ratio of the panel, relative to white. A scalar suffices in simulation, where the falloff handles the angle; real runs subtract a black frame. |
 | `display/simulated/coverThickness`, `surfaceDeviation`, `transferFunction`, `luminanceFalloff` | `DisplaySimulated::mSimulatedCoverThickness`, `mSimulatedSurfaceDeviation`, `mSimulatedTransferFunction`, `mSimulatedLuminanceFalloff` | The display defects to simulate, so that the simulation can calibrate the corrections. Only the display has such a set: its corrections change the signal, while the camera's calibration only describes the lens. |
 | `display/calibration/coverThickness` | `Display::mCalibratedCoverThickness` | The glass over the emitting layer, in mm, of refractive index 1.5; 0 means none. Its refraction moves the pixel an oblique ray sees sideways, about 60 µm per mm of glass at 10° from the normal. Required in both nodes, finite and non-negative. |

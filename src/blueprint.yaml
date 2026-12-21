@@ -155,6 +155,7 @@ display:                   # Philips 42PFL7606K/02, LCD data source: https://tvp
   bitDepth: 8  # bits per colour channel the display shows
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
+  settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
   # Must be present during deflectometry.
   simulated:  # These are functions describing the defects to be simulated.
     blackLevel: 0.0006  # added to the transferFunction output, relative to display white: 1 / contrast ratio, here 1667:1 from the datasheet.

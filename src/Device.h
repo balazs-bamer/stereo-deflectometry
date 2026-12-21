@@ -27,7 +27,9 @@ protected:
     // key, read by Deflectometry, because camera and display must use the same one. The camera's diffraction blur and
     // the simulated lens's refraction depend on it, later the display's cover glass too.
     double    mWavelength;
-    uint32_t  mBitDepth;  // bits per pixel of the camera image, or per colour channel of the display, 1..16
+    // Bits per pixel of the camera image, or per colour channel of the display, 8..16. The display supports only 8
+    // for now.
+    uint32_t  mBitDepth;
     bool      mCalibrated = false;
     // When the calibration node was made, required in it. Only meaningful if mCalibrated.
     Timestamp mCalibrationDate;

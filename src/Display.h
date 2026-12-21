@@ -33,12 +33,16 @@ protected:
     static constexpr char csYamlKeyLuminanceFalloff[] = "luminanceFalloff";
     static constexpr char csYamlKeyContrast[]         = "contrast";
     static constexpr char csYamlKeyBrightness[]       = "brightness";
+    static constexpr char csYamlKeySettleTime[]       = "settleTime";
 
     Noise const&  mNoise;
     // The monitor's own menu settings, in its own arbitrary scale (DDC/CI VCP 0x12 and 0x10). The calibration is valid
     // only with these. Only documentation.
     double        mContrast   = 0.;
     double        mBrightness = 0.;
+    // The time in seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's
+    // input lag and the liquid crystal's response. Only the real display waits, in simulation only documentation.
+    double        mSettleTime = 0.;
     // The thickness in mm of the glass over the emitting layer, of refractive index 1.5. Its refraction moves the pixel
     // an oblique ray sees sideways.
     double        mCalibratedCoverThickness = 0.;
@@ -70,7 +74,8 @@ public:
 
     void exportEntries(YAML::Emitter& aEmitter) const override;
 
-    cv::Mat const& getContent() const { return mContent; }
+    cv::Mat const& getContent()    const { return mContent; }
+    double         getSettleTime() const { return mSettleTime; }
 
     virtual Locations2d getLocations(Rays const& aRaysInWorldSpace) const = 0;
 

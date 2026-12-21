@@ -19,9 +19,10 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
         throw YAML::RepresentationException(nodeBitDepth.Mark(), "Display: no other bit depth supported now than " +
                                                                  std::to_string(csBitDepthMin));
     }
-    else {} // nothing to do 
+    else {} // nothing to do
     mContrast   = readNonNegative(aNode, csYamlKeyContrast);
     mBrightness = readNonNegative(aNode, csYamlKeyBrightness);
+    mSettleTime = readNonNegative(aNode, csYamlKeySettleTime);
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {
         YAML::Node const nodeCalibration = aNode[csYamlKeyCalibration];
@@ -46,7 +47,8 @@ double Display::readNonNegative(YAML::Node const& aNode, char const* const aKey)
 void Display::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     aEmitter << YAML::Key << csYamlKeyContrast   << YAML::Value << YAML::exactPrecision() << mContrast
-             << YAML::Key << csYamlKeyBrightness << YAML::Value << YAML::exactPrecision() << mBrightness;
+             << YAML::Key << csYamlKeyBrightness << YAML::Value << YAML::exactPrecision() << mBrightness
+             << YAML::Key << csYamlKeySettleTime << YAML::Value << YAML::exactPrecision() << mSettleTime;
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyDate << YAML::Value << mCalibrationDate.toString();

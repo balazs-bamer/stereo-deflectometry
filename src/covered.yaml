@@ -135,27 +135,28 @@ mirror:
   fit:
     radius: 25
 display:                   
-  resolution: [1920, 1080] 
-  pixelSize: 0.4845 
-  bitDepth: 8  
-  contrast: 50  
+  resolution: [1920, 1080]             #
+  pixelSize: 0.4845                    #
+  bitDepth: 8                          #
+  settleTime: 0.1
+  contrast: 50       
   brightness: 100  
   simulated:  
-    blackLevel: 0.0006
-    coverThickness: 0.9  
-    surfaceDeviation:
+    blackLevel: 0.0006                 #
+    coverThickness: 0.9                #
+    surfaceDeviation:                  #
       degrees: [4, 2]
       xMins: [0, -1]
       spanOriginals: [9.5, 2.8000000000000003]
       coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
       rrmsError: 5.00054894854412e-07
-    transferFunction:
+    transferFunction:                  #
       degrees: [7]
       xMins: [0]
       spanOriginals: [1]
       coefficients: [0.21621942305802402, 0.47740221529426796, 0.2881471876639923, 0.024135723230537396, -0.0023731926882250842, -0.007665413210775164, -0.0023026794357604574, 0.00581466067931344]
       rrmsError: 0.0001085537798671766
-    luminanceFalloff:
+    luminanceFalloff:                  #
       degrees: [5]
       xMins: [0]
       spanOriginals: [9.5]
