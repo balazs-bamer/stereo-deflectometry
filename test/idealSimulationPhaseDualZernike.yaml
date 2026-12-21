@@ -123,8 +123,8 @@ display:
   bitDepth: 8
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
-  simulated:  # ideal: flat, linear, uniform. The defects of the screen to simulate.
-    blackLevel: 0  # added to the transferFunction output, relative to display white: 1 / contrast ratio. 0: ideal.
+  simulated:  # flat and uniform, with the panel's datasheet response and black level. The defects of the screen to simulate.
+    blackLevel: 0.0006  # added to the transferFunction output, relative to display white: 1 / contrast ratio. Datasheet: 1667:1.
     coverThickness: 0  # mm of glass over the emitting layer, refractive index 1.5. 0: none.
     surfaceDeviation:  # variables: world x and y on the screen. 0: flat.
       degrees: [0, 0]
@@ -132,12 +132,12 @@ display:
       spanOriginals: [923.388887, 519.195732]
       coefficients: [0]
       rrmsError: 0
-    transferFunction:
-      degrees: [1]
+    transferFunction:  # the datasheet's typical luminance minus blackLevel, a degree 7 fit. Variable: the code over full scale, 8-bit / 255 = 10-bit / 1023. Result: luminance relative to white.
+      degrees: [7]
       xMins: [0]
       spanOriginals: [1]
-      coefficients: [0.5, 0.5]
-      rrmsError: 0
+      coefficients: [0.21621942305802402, 0.47740221529426796, 0.2881471876639923, 0.024135723230537396, -0.0023731926882250842, -0.007665413210775164, -0.0023026794357604574, 0.00581466067931344]
+      rrmsError: 0.0001085537798671766
     luminanceFalloff:  # variable: viewing angle from the screen normal, in degrees. 1: no falloff.
       degrees: [0]
       xMins: [0]
