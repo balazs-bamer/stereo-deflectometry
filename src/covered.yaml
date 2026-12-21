@@ -18,7 +18,7 @@ camera:
   directCalibrationViewBand: 0.3
   fStop: 3.45                        #
   exposure: 0.05  
-  gain: 0  
+  gain: 0                            #
   fullWell: 10000                    #
   simulated:
     whiteElectronRate: 160000        #
@@ -138,9 +138,9 @@ display:
   resolution: [1920, 1080]             #
   pixelSize: 0.4845                    #
   bitDepth: 8                          #
-  settleTime: 0.1
-  contrast: 50       
-  brightness: 100  
+  settleTime: 0.1                      #
+  contrast: 50                         #
+  brightness: 100                      #
   simulated:  
     blackLevel: 0.0006                 #
     coverThickness: 0.9                #

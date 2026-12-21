@@ -22,7 +22,7 @@ camera:
   gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
   fullWell: 10000  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
   simulated:
-    whiteElectronRate: 160000  # electrons per second in a pixel on the optical axis from display white via the mirror, here white gives 0.8 of full scale.
+    whiteElectronRate: 160000  # electrons per second in a pixel on the optical axis directly from display white, here white gives 0.8 of full scale.
     transferFunction:  # the response to simulate. Variable: the linear signal after clipping, full scale is 1. Result: the camera output in [0 : 1].
       degrees: [5]
       xMins: [0]
@@ -153,9 +153,9 @@ display:                   # Philips 42PFL7606K/02, LCD data source: https://tvp
   resolution: [1920, 1080] # width, height
   pixelSize: 0.4845 # in mm
   bitDepth: 8  # bits per colour channel the display shows
+  settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
-  settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
   # Must be present during deflectometry.
   simulated:  # These are functions describing the defects to be simulated.
     blackLevel: 0.0006  # added to the transferFunction output, relative to display white: 1 / contrast ratio, here 1667:1 from the datasheet.

@@ -20,7 +20,7 @@ camera:
   gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
   fullWell: 10000  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
   simulated:
-    whiteElectronRate: 29756.25  # electrons per second in a pixel on the optical axis from display white via the mirror: 160000 at f/3.45 times (3.45/8)². Here white gives 0.74 of full scale.
+    whiteElectronRate: 29756.25  # electrons per second in a pixel on the optical axis directly from display white: 160000 at f/3.45 times (3.45/8)². Here white gives 0.74 of full scale.
     transferFunction:  # the response to simulate. Variable: the linear signal after clipping, full scale is 1. Result: the camera output in [0 : 1]. Here linear.
       degrees: [1]
       xMins: [0]
