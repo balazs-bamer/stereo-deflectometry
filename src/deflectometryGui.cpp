@@ -18,22 +18,30 @@
 #include "AddInManager/addInManager.h"
 #include "AddInManager/pluginModel.h"
 #include "FigureOrganizer/designerWidgetOrganizer.h"
+#include "DataObject/dataobj.h"
 #include "FigureOrganizer/standaloneGraphApi.h"
 #include "common/addInInterface.h"
+#include "common/paramMeta.h"
+#include "common/sharedStructuresQt.h"
+
+#include <opencv2/core.hpp>
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QCursor>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QFrame>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QImage>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
@@ -41,12 +49,19 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QRegularExpression>
+#include <QResizeEvent>
 #include <QSaveFile>
+#include <QScrollArea>
+#include <QSignalBlocker>
+#include <QSplitter>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QString>
+#include <QStringList>
 #include <QTextStream>
 #include <QThread>
 #include <QTimer>
@@ -58,14 +73,24 @@
 #include <cxxabi.h>
 #endif
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
 #include <cstdlib>
 #include <exception>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
+#include <mutex>
+#include <optional>
+#include <thread>
 #include <type_traits>
 #include <typeinfo>
 #include <utility>
+#include <vector>
 
 
 // Our classes live in a namespace: X11 (via Qt GUI headers) declares a global ::Display.
@@ -419,6 +444,32 @@ private:
 };
 
 
+// Timeouts of itom plugin calls in milliseconds: opening and closing a plugin, and any other call. A plugin working
+// longer sets its alive flag regularly.
+constexpr int csPluginInitTimeout = 30000;
+constexpr int csPluginTimeout     = 5000;
+
+
+// Calls a slot of a plugin, which runs in its own thread, and waits for it. The semaphore is the slot's last argument.
+// In the GUI thread, events other than user input are processed meanwhile, as itom's AddInManager does.
+template <typename... Args>
+ito::RetVal callPlugin(ito::AddInBase& aPlugin, const char* aSlot, Args&&... aArgs) {
+    ItomSharedSemaphoreLocker locker(new ItomSharedSemaphore());
+    if (!QMetaObject::invokeMethod(&aPlugin, aSlot, std::forward<Args>(aArgs)...,
+                                   Q_ARG(ItomSharedSemaphore*, locker.getSemaphore()))) {
+        return ito::RetVal::format(ito::retError, 0, "Could not call %s of the plugin", aSlot);
+    }
+    const bool inGuiThread = QThread::currentThread() == QCoreApplication::instance()->thread();
+    while (!(inGuiThread ? locker->waitAndProcessEvents(csPluginTimeout, QEventLoop::ExcludeUserInputEvents)
+                         : locker->wait(csPluginTimeout))) {
+        if (!aPlugin.isAlive()) {
+            return ito::RetVal::format(ito::retError, 0, "Timeout calling %s of the plugin", aSlot);
+        }
+    }
+    return locker->returnValue;
+}
+
+
 // The init parameter choosing the camera: the plugin's first one, mandatory before optional, e.g. cameraNumber for
 // OpenCVGrabber and V4L2. Null if the plugin has none, or one a text can't give. The others keep their defaults, so
 // FileGrabber, whose first is fileFilter and which needs sourceFolder too, can't be opened this way.
@@ -439,17 +490,57 @@ const ito::Param* getCameraParameter(const QVector<ito::Param>& aMandatory, cons
 }
 
 
+QString getNumberText(int aValue) {
+    return QString::number(aValue);
+}
+
+
+QString getNumberText(double aValue) {
+    return QString::number(aValue, 'g', 15); // 15 significant digits survive the way back
+}
+
+
+template <typename T>
+QString getListText(const T* aValues, int aCount) {
+    QStringList texts;
+    for (int i = 0; i < aCount; ++i) {
+        texts << getNumberText(aValues[i]);
+    }
+    return texts.join(", ");
+}
+
+
+// The value of a number, string or number list parameter as text.
 QString getValueText(const ito::Param& aParameter) {
     switch (aParameter.getType()) {
     case ito::ParamBase::Char:
-        return QString::number(aParameter.getVal<char>());
+        return getNumberText(aParameter.getVal<char>());
     case ito::ParamBase::Int:
-        return QString::number(aParameter.getVal<int>());
+        return getNumberText(aParameter.getVal<int>());
     case ito::ParamBase::Double:
-        return QString::number(aParameter.getVal<double>());
+        return getNumberText(aParameter.getVal<double>());
+    case ito::ParamBase::IntArray:
+        return getListText(aParameter.getVal<int*>(), aParameter.getLen());
+    case ito::ParamBase::DoubleArray:
+        return getListText(aParameter.getVal<double*>(), aParameter.getLen());
     default:
         return QString::fromLatin1(aParameter.getVal<char*>()); // itom strings are Latin-1
     }
+}
+
+
+// Reads a list like "0, 0, 640, 480", each item by aRead(item, isNumber). False if an item is no number.
+template <typename T, typename Read>
+bool readList(const QString& aText, Read aRead, std::vector<T>& aValues) {
+    static const QRegularExpression separators("[,;\\s]+");
+    for (const QString& item : aText.split(separators, Qt::SkipEmptyParts)) {
+        bool isNumber = false;
+        aValues.push_back(aRead(item, isNumber));
+        if (!isNumber) {
+            return false;
+        }
+    }
+    return true;
 }
 
 
@@ -469,31 +560,500 @@ ito::RetVal setValueFromText(const ito::Param& aParameter, const QString& aText,
     case ito::ParamBase::Double:
         aValue.setVal<double>(aText.trimmed().toDouble(&isNumber));
         break;
+    case ito::ParamBase::IntArray: {
+        std::vector<int> values;
+        isNumber = readList(aText, [](const QString& aItem, bool& aIsNumber) { return aItem.toInt(&aIsNumber); },
+                            values);
+        aValue.setVal<int*>(values.data(), static_cast<int>(values.size()));
+        break;
+    }
+    case ito::ParamBase::DoubleArray: {
+        std::vector<double> values;
+        isNumber = readList(aText, [](const QString& aItem, bool& aIsNumber) { return aItem.toDouble(&aIsNumber); },
+                            values);
+        aValue.setVal<double*>(values.data(), static_cast<int>(values.size()));
+        break;
+    }
     default:
         aValue.setVal<const char*>(aText.toLatin1().constData());
         break;
     }
     if (!isNumber) {
-        return ito::RetVal::format(ito::retError, 0, "%s: '%s' is not a valid number", aParameter.getName(),
-                                   aText.toLatin1().constData());
+        return ito::RetVal::format(ito::retError, 0, "%s: '%s' is not a valid number or list of numbers",
+                                   aParameter.getName(), aText.toLatin1().constData());
     }
     return apiValidateParam(aParameter, aValue, false, true);
 }
 
 
-// Tools/Try video: tries the video of an itom grabber plugin. The strip on top chooses the plugin and its camera, the
-// region below will show the video and its controls. At most one plugin instance is active: changing the plugin or the
-// camera closes it and opens the new one, closing the dialog closes it.
+// The first plane of an image as a QImage to show. uint16 is shown by its aBits significant bits, other number types
+// are stretched from their minimum to their maximum. Null for an empty or complex image.
+QImage toQImage(const ito::DataObject& aImage, int aBits) {
+    if (aImage.getDims() < 2 || aImage.getNumPlanes() < 1) {
+        return QImage();
+    }
+    const cv::Mat& plane = *aImage.getCvPlaneMat(0);
+    cv::Mat gray; // 8 bits
+    switch (aImage.getType()) {
+    case ito::tUInt8:
+        gray = plane;
+        break;
+    case ito::tUInt16:
+        plane.convertTo(gray, CV_8U, 1.0 / (1 << (std::clamp(aBits, 8, 16) - 8)));
+        break;
+    case ito::tRGBA32: {
+        // b, g, r, a in memory, like Format_ARGB32. A plugin may leave the alpha unset, so it is dropped.
+        const QImage colour(plane.data, plane.cols, plane.rows, static_cast<qsizetype>(plane.step),
+                            QImage::Format_ARGB32);
+        return colour.convertToFormat(QImage::Format_RGB32);
+    }
+    case ito::tComplex64:
+    case ito::tComplex128:
+        return QImage();
+    default:
+        cv::normalize(plane, gray, 0, 255, cv::NORM_MINMAX, CV_8U);
+        break;
+    }
+    return QImage(gray.data, gray.cols, gray.rows, static_cast<qsizetype>(gray.step), QImage::Format_Grayscale8).copy();
+}
+
+
+// Acquires images from a started grabber plugin in a thread of its own, continuously or one on request, and hands the
+// newest one to the GUI thread. The plugin runs in its own thread, so waiting for it here keeps the GUI responsive.
+class Capture final {
+public:
+    using ImageHandler = std::function<void(const QImage& aImage)>;
+    using ErrorHandler = std::function<void(const ito::RetVal& aError)>;
+
+private:
+    // Continuous capture starts at most 100 images per second. The V4L2 plugin doesn't wait for a new image of the
+    // camera, it would give the same one about a thousand times per second.
+    static constexpr std::chrono::milliseconds csMinPeriod{10};
+
+    ito::AddInDataIO&       mGrabber;
+    ImageHandler            mOnImage;
+    ErrorHandler            mOnError;
+    QObject                 mContext;   // in the GUI thread, the calls posted to it go with it
+    std::atomic<int>        mBits{8};   // of uint16 images
+    std::mutex              mMutex;     // guards the members below
+    std::condition_variable mWake;
+    bool                    mStop       = false;
+    bool                    mContinuous = false;
+    bool                    mStill      = false; // a still image is requested
+    bool                    mPosted     = false; // a delivery is on its way to the GUI thread
+    QImage                  mNewest;
+    ito::RetVal             mError;
+    std::thread             mThread;             // last, it uses all the above
+
+public:
+    Capture(ito::AddInDataIO& aGrabber, bool aContinuous, ImageHandler aOnImage, ErrorHandler aOnError)
+        : mGrabber(aGrabber)
+        , mOnImage(std::move(aOnImage))
+        , mOnError(std::move(aOnError))
+        , mContinuous(aContinuous)
+        , mThread([this]() { run(); }) {}
+
+    // Waits for an image being acquired.
+    ~Capture() {
+        {
+            const std::lock_guard lock(mMutex);
+            mStop = true;
+        }
+        mWake.notify_one();
+        mThread.join();
+    }
+
+    Capture(Capture&&) = delete;
+    Capture(const Capture&) = delete;
+    void operator=(Capture&&) = delete;
+    void operator=(const Capture&) = delete;
+
+    void setContinuous(bool aContinuous) {
+        {
+            const std::lock_guard lock(mMutex);
+            mContinuous = aContinuous;
+        }
+        mWake.notify_one();
+    }
+
+    void requestStill() {
+        {
+            const std::lock_guard lock(mMutex);
+            mStill = true;
+        }
+        mWake.notify_one();
+    }
+
+    // The significant bits of uint16 images, the plugin's bpp.
+    void setBits(int aBits) { mBits = aBits; }
+
+private:
+    void run() {
+        auto nextStart = std::chrono::steady_clock::now(); // of continuous capture
+        for (;;) {
+            {
+                std::unique_lock lock(mMutex);
+                mWake.wait(lock, [this]() { return mStop || mContinuous || mStill; });
+                if (!mStill) {
+                    mWake.wait_until(lock, nextStart, [this]() { return mStop || mStill || !mContinuous; });
+                }
+                if (mStop) {
+                    return;
+                }
+                if (!mStill && !mContinuous) {
+                    continue;
+                }
+                mStill = false;
+            }
+            nextStart = std::chrono::steady_clock::now() + csMinPeriod;
+            ito::DataObject image; // the plugin copies into it
+            ito::RetVal result = callPlugin(mGrabber, "acquire", Q_ARG(int, 0));
+            if (!result.containsError()) {
+                result += callPlugin(mGrabber, "copyVal", Q_ARG(void*, static_cast<void*>(&image)));
+            }
+            const QImage shown = result.containsError() ? QImage() : toQImage(image, mBits);
+
+            const std::lock_guard lock(mMutex);
+            if (result.containsError() || shown.isNull()) {
+                mContinuous = false; // a failing camera would fail at every image
+                mError = result.containsError() ? result
+                                                : ito::RetVal(ito::retError, 0, "This image type can't be shown");
+            }
+            else {
+                mNewest = shown;
+            }
+            if (!mPosted) {
+                mPosted = true;
+                QMetaObject::invokeMethod(&mContext, [this]() { deliver(); }, Qt::QueuedConnection);
+            }
+        }
+    }
+
+    // In the GUI thread.
+    void deliver() {
+        QImage      image;
+        ito::RetVal error;
+        {
+            const std::lock_guard lock(mMutex);
+            image = std::exchange(mNewest, QImage());
+            error = std::exchange(mError, ito::RetVal());
+            mPosted = false;
+        }
+        if (!image.isNull()) {
+            mOnImage(image);
+        }
+        if (error.containsError()) {
+            mOnError(error);
+        }
+    }
+};
+
+
+// Shows an image resized by a ratio up to 1, keeping its aspect ratio, with scroll bars when it is larger than the
+// view. The smallest ratio fits the image into the view, and a ratio at the smallest follows the size of the view.
+class ImageView final : public QScrollArea {
+private:
+    static constexpr int    csRatioDecimals = 3;
+    static constexpr double csRatioUnit     = 0.001; // the last decimal
+
+    QLabel*         mPicture; // the resized image, the scrolled widget
+    QDoubleSpinBox* mRatio;   // laid out by the owner, under the view
+    QLabel*         mSize;
+    QImage          mImage;
+
+public:
+    explicit ImageView(QWidget* aParent)
+        : QScrollArea(aParent)
+        , mPicture(new QLabel)
+        , mRatio(new QDoubleSpinBox(aParent))
+        , mSize(new QLabel(aParent)) {
+        setAlignment(Qt::AlignCenter);
+        setWidget(mPicture); // takes it over
+        mRatio->setDecimals(csRatioDecimals);
+        mRatio->setRange(1.0, 1.0);
+        mRatio->setSingleStep(0.05);
+        mRatio->setToolTip("From fitting the image into the view up to 1");
+        connect(mRatio, &QDoubleSpinBox::valueChanged, this, [this]() { render(); });
+    }
+
+    QDoubleSpinBox* getRatio() const { return mRatio; }
+    QLabel*         getSize() const { return mSize; }
+
+    void setImage(const QImage& aImage) {
+        const bool resized = aImage.size() != mImage.size();
+        mImage = aImage;
+        if (resized) {
+            mSize->setText(QString("%1 x %2").arg(mImage.width()).arg(mImage.height()));
+            fit();
+        }
+        render();
+    }
+
+    // The next image fits into the view again.
+    void clear() {
+        mImage = QImage();
+        mPicture->clear();
+        mPicture->resize(0, 0);
+        mSize->clear();
+        const QSignalBlocker blocker(mRatio);
+        mRatio->setRange(1.0, 1.0);
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* aEvent) override {
+        QScrollArea::resizeEvent(aEvent);
+        fit();
+        render();
+    }
+
+private:
+    void fit() {
+        if (mImage.isNull()) {
+            return;
+        }
+        const QSize  view    = maximumViewportSize(); // without scroll bars
+        const double fitting = std::min({1.0, static_cast<double>(view.width()) / mImage.width(),
+                                         static_cast<double>(view.height()) / mImage.height()});
+        // Rounded down, so the image stays inside the view, without scroll bars.
+        const double smallest    = std::max(csRatioUnit, std::floor(fitting / csRatioUnit) * csRatioUnit);
+        const bool   followsView = mRatio->value() <= mRatio->minimum();
+        const QSignalBlocker blocker(mRatio);
+        mRatio->setMinimum(smallest); // raises a smaller value
+        if (followsView) {
+            mRatio->setValue(smallest);
+        }
+    }
+
+    void render() {
+        if (mImage.isNull()) {
+            return;
+        }
+        const double ratio = mRatio->value();
+        const QImage shown =
+            ratio >= 1.0 ? mImage
+                         : mImage.scaled(std::max(1, static_cast<int>(std::floor(mImage.width() * ratio))),
+                                         std::max(1, static_cast<int>(std::floor(mImage.height() * ratio))),
+                                         Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        mPicture->setPixmap(QPixmap::fromImage(shown));
+        mPicture->resize(shown.size());
+    }
+};
+
+
+// The parameters of a plugin as a form: a check box for a flag, a drop-down list for a fixed choice of strings and a
+// text field for the other numbers, strings and number lists. Other types are left out. Read-only ones are disabled,
+// and a read-only string is a text field, which shows its value even if it is not among its choices.
+// A changed value goes to the change handler with the result of checking it against the parameter.
+class ParameterForm final : public QScrollArea {
+public:
+    using ChangeHandler = std::function<void(const ito::ParamBase& aValue, const ito::RetVal& aCheck)>;
+
+private:
+    enum class Editor { Text, Check, Choice };
+
+    struct Entry {
+        ito::Param mParameter; // the last one from the plugin
+        Editor     mEditor;
+        QWidget*   mWidget;
+    };
+
+    ChangeHandler            mOnChange;
+    std::map<QString, Entry> mEntries;
+
+public:
+    ParameterForm(QWidget* aParent, ChangeHandler aOnChange) : QScrollArea(aParent), mOnChange(std::move(aOnChange)) {
+        setWidgetResizable(true);
+    }
+
+    // Updates the values, or builds the form anew if the parameters or their editors differ.
+    void setParameters(const QMap<QString, ito::Param>& aParameters) {
+        if (!hasSameEditors(aParameters)) {
+            rebuild(aParameters);
+        }
+        for (auto& [name, entry] : mEntries) {
+            entry.mParameter = aParameters.value(name);
+            showValue(entry);
+        }
+    }
+
+    void clear() {
+        mEntries.clear();
+        if (QWidget* content = takeWidget()) {
+            content->deleteLater(); // its editor may be in a signal handler
+        }
+    }
+
+private:
+    static std::optional<Editor> getEditor(const ito::Param& aParameter) {
+        const ito::ParamMeta* const meta = aParameter.getConstMeta();
+        switch (aParameter.getType()) {
+        case ito::ParamBase::Int:
+            if (meta != nullptr && meta->getType() == ito::ParamMeta::rttiIntMeta) {
+                const auto* const intMeta = static_cast<const ito::IntMeta*>(meta);
+                if (intMeta->getRepresentation() == ito::ParamMeta::Boolean ||
+                    (intMeta->getMin() == 0 && intMeta->getMax() == 1)) {
+                    return Editor::Check;
+                }
+            }
+            return Editor::Text;
+        case ito::ParamBase::String:
+            if (meta != nullptr && meta->getType() == ito::ParamMeta::rttiStringMeta &&
+                !(aParameter.getFlags() & ito::ParamBase::Readonly)) {
+                const auto* const stringMeta = static_cast<const ito::StringMeta*>(meta);
+                if (stringMeta->getStringType() == ito::StringMeta::String && stringMeta->getLen() > 0) {
+                    return Editor::Choice;
+                }
+            }
+            return Editor::Text;
+        case ito::ParamBase::Char:
+        case ito::ParamBase::Double:
+        case ito::ParamBase::IntArray:
+        case ito::ParamBase::DoubleArray:
+            return Editor::Text;
+        default:
+            return std::nullopt;
+        }
+    }
+
+    bool hasSameEditors(const QMap<QString, ito::Param>& aParameters) const {
+        std::size_t count = 0;
+        for (auto parameter = aParameters.cbegin(); parameter != aParameters.cend(); ++parameter) {
+            const std::optional<Editor> editor = getEditor(parameter.value());
+            if (editor) {
+                const auto entry = mEntries.find(parameter.key());
+                if (entry == mEntries.end() || entry->second.mEditor != *editor) {
+                    return false;
+                }
+                ++count;
+            }
+        }
+        return count == mEntries.size();
+    }
+
+    void rebuild(const QMap<QString, ito::Param>& aParameters) {
+        clear();
+        auto* content = new QWidget;
+        auto* layout  = new QFormLayout(content);
+        for (auto parameter = aParameters.cbegin(); parameter != aParameters.cend(); ++parameter) {
+            const std::optional<Editor> editor = getEditor(parameter.value());
+            if (editor) {
+                QWidget* const widget = createWidget(*editor, parameter.key(), content);
+                auto* const    label  = new QLabel(parameter.key(), content);
+                const QString  info   = QString::fromLatin1(parameter.value().getInfo());
+                label->setToolTip(info);
+                widget->setToolTip(info);
+                layout->addRow(label, widget);
+                mEntries.emplace(parameter.key(), Entry{parameter.value(), *editor, widget});
+            }
+        }
+        setWidget(content);
+    }
+
+    QWidget* createWidget(Editor aEditor, const QString& aName, QWidget* aParent) {
+        switch (aEditor) {
+        case Editor::Check: {
+            auto* box = new QCheckBox(aParent);
+            connect(box, &QCheckBox::clicked, box, [this, aName](bool aChecked) { changeFlag(aName, aChecked); });
+            return box;
+        }
+        case Editor::Choice: {
+            auto* list = new QComboBox(aParent);
+            connect(list, &QComboBox::activated, list,
+                    [this, aName, list]() { changeText(aName, list->currentText()); });
+            return list;
+        }
+        default: {
+            // Applied on Enter and when leaving the field, only if edited.
+            auto* field = new QLineEdit(aParent);
+            connect(field, &QLineEdit::editingFinished, field, [this, aName, field]() {
+                if (field->isModified()) {
+                    field->setModified(false);
+                    changeText(aName, field->text());
+                }
+            });
+            return field;
+        }
+        }
+    }
+
+    // A text being edited stays.
+    static void showValue(const Entry& aEntry) {
+        const ito::Param& parameter = aEntry.mParameter;
+        aEntry.mWidget->setEnabled(!(parameter.getFlags() & ito::ParamBase::Readonly));
+        const QSignalBlocker blocker(aEntry.mWidget);
+        switch (aEntry.mEditor) {
+        case Editor::Check:
+            static_cast<QCheckBox*>(aEntry.mWidget)->setChecked(parameter.getVal<int>() != 0);
+            break;
+        case Editor::Choice: {
+            auto* const       list  = static_cast<QComboBox*>(aEntry.mWidget);
+            const auto* const meta  = static_cast<const ito::StringMeta*>(parameter.getConstMeta());
+            QStringList       items;
+            for (int i = 0; i < meta->getLen(); ++i) {
+                items << QString::fromLatin1(meta->getString(i));
+            }
+            QStringList shownItems;
+            for (int i = 0; i < list->count(); ++i) {
+                shownItems << list->itemText(i);
+            }
+            if (items != shownItems) {
+                list->clear();
+                list->addItems(items);
+            }
+            list->setCurrentIndex(list->findText(getValueText(parameter)));
+            break;
+        }
+        default: {
+            auto* const field = static_cast<QLineEdit*>(aEntry.mWidget);
+            if (!field->isModified()) {
+                field->setText(getValueText(parameter));
+            }
+            break;
+        }
+        }
+    }
+
+    void changeFlag(const QString& aName, bool aChecked) {
+        const auto entry = mEntries.find(aName);
+        if (entry != mEntries.end()) {
+            ito::ParamBase value(entry->second.mParameter);
+            value.setVal<int>(aChecked ? 1 : 0);
+            mOnChange(value, apiValidateParam(entry->second.mParameter, value, false, true));
+        }
+    }
+
+    void changeText(const QString& aName, const QString& aText) {
+        const auto entry = mEntries.find(aName);
+        if (entry != mEntries.end()) {
+            ito::ParamBase value(entry->second.mParameter);
+            const ito::RetVal check = setValueFromText(entry->second.mParameter, aText, value);
+            mOnChange(value, check);
+        }
+    }
+};
+
+
+// Tools/Try video: tries the video of an itom grabber plugin. The strip on top chooses the plugin and its camera.
+// Below it, the plugin's parameters are on the left and the image on the right, with its size and the capture controls
+// under it. At most one plugin instance is active: changing the plugin or the camera closes it and opens the new one,
+// closing the dialog closes it. An active plugin is started, and captures on request or continuously.
 class TryVideoDialog final : public QDialog {
 private:
     static constexpr char csNoPlugin[] = "(none)";
 
-    ito::AddInManager& mAddInManager;
-    QComboBox*         mPluginSelector; // the widgets are children of the dialog
-    QLabel*            mCameraLabel;    // the name of the init parameter the camera field sets
-    QLineEdit*         mCameraField;
-    QLabel*            mStatus;
-    ito::AddInDataIO*  mGrabber = nullptr; // the active plugin instance
+    ito::AddInManager&       mAddInManager;
+    QComboBox*               mPluginSelector; // the widgets are children of the dialog
+    QLabel*                  mCameraLabel;    // the name of the init parameter the camera field sets
+    QLineEdit*               mCameraField;
+    QLabel*                  mStatus;
+    ParameterForm*           mParameterForm;
+    ImageView*               mImageView;
+    QCheckBox*               mContinuous;
+    QPushButton*             mCaptureButton;
+    ito::AddInDataIO*        mGrabber = nullptr; // the active plugin instance, started
+    std::unique_ptr<QObject> mConnections;       // context of the connections to it, deleting it drops their calls
+    int                      mBits = 8;          // its bpp parameter
+    std::unique_ptr<Capture> mCapture;           // from it
 
 public:
     TryVideoDialog(QWidget* aParent, ito::AddInManager& aAddInManager)
@@ -502,9 +1062,14 @@ public:
         , mPluginSelector(new QComboBox(this))
         , mCameraLabel(new QLabel(this))
         , mCameraField(new QLineEdit(this))
-        , mStatus(new QLabel(this)) {
+        , mStatus(new QLabel(this))
+        , mParameterForm(new ParameterForm(
+              this, [this](const ito::ParamBase& aValue, const ito::RetVal& aCheck) { setParameter(aValue, aCheck); }))
+        , mImageView(new ImageView(this))
+        , mContinuous(new QCheckBox("Continuous", this))
+        , mCaptureButton(new QPushButton("Capture", this)) {
         setWindowTitle("Try video");
-        resize(1000, 700);
+        resize(1200, 800);
 
         // The grabber plugins itom has loaded, in its order. The first entry activates none.
         mPluginSelector->addItem(csNoPlugin);
@@ -526,8 +1091,29 @@ public:
         strip->addSpacing(20);
         strip->addWidget(mStatus, 2);
 
-        auto* videoRegion = new QFrame(this); // the video and its controls, later
-        videoRegion->setFrameShape(QFrame::StyledPanel);
+        mContinuous->setToolTip("Capture continuously, or a still image by the Capture button");
+        mCaptureButton->setToolTip("Capture a still image");
+        mCaptureButton->setAutoDefault(false); // Enter in a text field must not capture
+        auto* controls = new QHBoxLayout;
+        controls->addWidget(new QLabel("Ratio", this));
+        controls->addWidget(mImageView->getRatio());
+        controls->addWidget(mImageView->getSize());
+        controls->addSpacing(20);
+        controls->addWidget(mContinuous);
+        controls->addWidget(mCaptureButton);
+        controls->addStretch(1);
+
+        auto* imagePanel  = new QWidget(this);
+        auto* imageLayout = new QVBoxLayout(imagePanel);
+        imageLayout->setContentsMargins(0, 0, 0, 0);
+        imageLayout->addWidget(mImageView, 1);
+        imageLayout->addLayout(controls);
+
+        auto* videoRegion = new QSplitter(Qt::Horizontal, this);
+        videoRegion->addWidget(mParameterForm);
+        videoRegion->addWidget(imagePanel);
+        videoRegion->setStretchFactor(1, 1); // the image gets the extra space
+        videoRegion->setSizes({350, 850});
 
         auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
         // Not a default button: Enter in the camera field applies the camera and must not close the dialog.
@@ -544,15 +1130,22 @@ public:
             deactivate();
             activate();
         });
+        connect(mContinuous, &QCheckBox::toggled, this, [this](bool aContinuous) {
+            if (mCapture != nullptr) {
+                mCapture->setContinuous(aContinuous);
+            }
+            updateCaptureControls();
+        });
+        connect(mCaptureButton, &QPushButton::clicked, this, [this]() {
+            if (mCapture != nullptr) {
+                mCapture->requestStill();
+            }
+        });
         choosePlugin();
     }
 
     // Without a report, the dialog is going. Normally reject() has closed the instance already.
-    ~TryVideoDialog() override {
-        if (mGrabber != nullptr) {
-            mAddInManager.closeAddIn(mGrabber, nullptr);
-        }
-    }
+    ~TryVideoDialog() override { release(); }
 
     TryVideoDialog(TryVideoDialog&&) = delete;
     TryVideoDialog(const TryVideoDialog&) = delete;
@@ -592,12 +1185,14 @@ private:
         activate();
     }
 
-    // Opens the selected plugin with the camera from the field, the other init parameters at their defaults.
+    // Opens the selected plugin with the camera from the field, the other init parameters at their defaults, and starts
+    // it. A plugin that can't start is closed again.
     void activate() {
         int                  index     = -1;
         QVector<ito::Param>* mandatory = nullptr;
         QVector<ito::Param>* optional  = nullptr;
         if (!getSelectedPlugin(index, mandatory, optional)) {
+            updateCaptureControls();
             showResult("No plugin active", ito::retOk);
             return;
         }
@@ -612,32 +1207,112 @@ private:
         const QString name = mPluginSelector->currentText();
         if (!result.containsError()) {
             QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
-            result +=
-                mAddInManager.initAddIn(index, name, &mGrabber, &mandatoryValues, &optionalValues, false, nullptr);
+            ito::AddInDataIO* grabber = nullptr;
+            result += mAddInManager.initAddIn(index, name, &grabber, &mandatoryValues, &optionalValues, false, nullptr);
+            if (!result.containsError()) { // else initAddIn has closed it
+                // The plugin emits in its own thread, so the parameters come queued.
+                mBits            = 8; // until they come
+                auto connections = std::make_unique<QObject>();
+                connect(grabber, &ito::AddInBase::parametersChanged, connections.get(),
+                        [this](const QMap<QString, ito::Param>& aParameters) { showParameters(aParameters); });
+                QMetaObject::invokeMethod(grabber, "sendParameterRequest", Qt::QueuedConnection);
+                result += callPlugin(*grabber, "startDevice");
+                if (result.containsError()) {
+                    mParameterForm->clear();
+                    mAddInManager.closeAddIn(grabber, nullptr); // a failure here would hide why it didn't start
+                }
+                else {
+                    mGrabber     = grabber;
+                    mConnections = std::move(connections);
+                    mCapture     = std::make_unique<Capture>(
+                        *mGrabber, mContinuous->isChecked(),
+                        [this](const QImage& aImage) { mImageView->setImage(aImage); },
+                        [this](const ito::RetVal& aError) { captureFailed(aError); });
+                    mCapture->setBits(mBits);
+                }
+            }
             QApplication::restoreOverrideCursor();
         }
-        if (result.containsError()) {
-            mGrabber = nullptr; // initAddIn has closed it, or it is in an undefined state
-            showResult(QString("%1 not active").arg(name), result);
-        }
-        else {
-            showResult(QString("%1 active").arg(name), result);
-        }
+        updateCaptureControls();
+        showResult(QString(result.containsError() ? "%1 not active" : "%1 active").arg(name), result);
     }
 
-    // Closes the active plugin instance. There is no capture yet; once there is, it stops here first.
+    // Stops the capture, then stops and closes the active plugin instance.
     void deactivate() {
         if (mGrabber == nullptr) {
             return;
         }
-        const QString name = mGrabber->getBasePlugin()->objectName(); // the selector may show the next one already
-        QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
-        const ito::RetVal result = mAddInManager.closeAddIn(mGrabber, nullptr);
-        QApplication::restoreOverrideCursor();
-        mGrabber = nullptr; // after a failure itom keeps it, in an undefined state
+        // The selector may show the next one already.
+        const QString     name   = mGrabber->getBasePlugin()->objectName();
+        const ito::RetVal result = release();
         if (result.containsError()) {
             showResult(QString("Closing %1 failed").arg(name), result);
         }
+    }
+
+    // deactivate() without a report.
+    ito::RetVal release() {
+        if (mGrabber == nullptr) {
+            return ito::retOk;
+        }
+        QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+        mCapture.reset();     // waits for an image being acquired
+        mConnections.reset(); // drops the parameters on their way
+        ito::RetVal result = callPlugin(*mGrabber, "stopDevice");
+        result += mAddInManager.closeAddIn(mGrabber, nullptr);
+        QApplication::restoreOverrideCursor();
+        mGrabber = nullptr; // after a failure itom keeps it, in an undefined state
+        mParameterForm->clear();
+        mImageView->clear();
+        updateCaptureControls();
+        return result;
+    }
+
+    // The parameters of the active plugin, after a request and after it has changed one.
+    void showParameters(const QMap<QString, ito::Param>& aParameters) {
+        mParameterForm->setParameters(aParameters);
+        const auto bpp = aParameters.constFind("bpp");
+        if (bpp != aParameters.cend() && bpp->getType() == ito::ParamBase::Int) {
+            mBits = bpp->getVal<int>();
+            if (mCapture != nullptr) {
+                mCapture->setBits(mBits);
+            }
+        }
+    }
+
+    // A value from the parameter form, checked. The form then shows the plugin's values, so a refused one is reset.
+    void setParameter(const ito::ParamBase& aValue, const ito::RetVal& aCheck) {
+        if (mGrabber == nullptr) {
+            return;
+        }
+        ito::RetVal result = aCheck;
+        if (!result.containsError()) {
+            const QSharedPointer<ito::ParamBase> value(new ito::ParamBase(aValue));
+            QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+            result += callPlugin(*mGrabber, "setParam", Q_ARG(QSharedPointer<ito::ParamBase>, value));
+            QApplication::restoreOverrideCursor();
+        }
+        const QString name = QString::fromLatin1(aValue.getName());
+        showResult(QString(result.containsError() ? "%1 not set" : "%1 set").arg(name), result);
+        if (mGrabber != nullptr) {
+            QMetaObject::invokeMethod(mGrabber, "sendParameterRequest", Qt::QueuedConnection);
+        }
+    }
+
+    // Continuous capture has stopped already. The report comes after the capture has handed over the error.
+    void captureFailed(const ito::RetVal& aError) {
+        QMetaObject::invokeMethod(
+            this,
+            [this, aError]() {
+                mContinuous->setChecked(false);
+                showResult("Capture failed", aError);
+            },
+            Qt::QueuedConnection);
+    }
+
+    void updateCaptureControls() {
+        mContinuous->setEnabled(mCapture != nullptr);
+        mCaptureButton->setEnabled(mCapture != nullptr && !mContinuous->isChecked());
     }
 
     // Shows the state and a warning in the strip, an error also in a message box.
@@ -677,7 +1352,7 @@ int main(int aArgc, char* aArgv[]) {
     ito::AddInManager* addInManager = ito::AddInManager::createInstance(
         settingsFile, ito::StandaloneGraphApi::getApiFunctionsGraph(), &window, nullptr);
     ito::ITOM_API_FUNCS = addInManager->getItomApiFuncsPtr();
-    addInManager->setTimeOuts(30000, 5000);
+    addInManager->setTimeOuts(csPluginInitTimeout, csPluginTimeout);
 
     // Loads the plot plugins and colour palettes, before the plugins that may use them.
     ito::RetVal graphApiResult;
