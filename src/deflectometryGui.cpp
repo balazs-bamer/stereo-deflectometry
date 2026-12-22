@@ -19,23 +19,30 @@
 #include "AddInManager/pluginModel.h"
 #include "FigureOrganizer/designerWidgetOrganizer.h"
 #include "FigureOrganizer/standaloneGraphApi.h"
+#include "common/addInInterface.h"
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
+#include <QCursor>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeySequence>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProgressBar>
+#include <QPushButton>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -54,6 +61,7 @@
 #include <cstdlib>
 #include <exception>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <type_traits>
 #include <typeinfo>
@@ -410,6 +418,244 @@ private:
     }
 };
 
+
+// The init parameter choosing the camera: the plugin's first one, mandatory before optional, e.g. cameraNumber for
+// OpenCVGrabber and V4L2. Null if the plugin has none, or one a text can't give. The others keep their defaults, so
+// FileGrabber, whose first is fileFilter and which needs sourceFolder too, can't be opened this way.
+const ito::Param* getCameraParameter(const QVector<ito::Param>& aMandatory, const QVector<ito::Param>& aOptional) {
+    const QVector<ito::Param>& parameters = aMandatory.isEmpty() ? aOptional : aMandatory;
+    if (parameters.isEmpty()) {
+        return nullptr;
+    }
+    switch (parameters.first().getType()) {
+    case ito::ParamBase::Char:
+    case ito::ParamBase::Int:
+    case ito::ParamBase::Double:
+    case ito::ParamBase::String:
+        return &parameters.first();
+    default:
+        return nullptr;
+    }
+}
+
+
+QString getValueText(const ito::Param& aParameter) {
+    switch (aParameter.getType()) {
+    case ito::ParamBase::Char:
+        return QString::number(aParameter.getVal<char>());
+    case ito::ParamBase::Int:
+        return QString::number(aParameter.getVal<int>());
+    case ito::ParamBase::Double:
+        return QString::number(aParameter.getVal<double>());
+    default:
+        return QString::fromLatin1(aParameter.getVal<char*>()); // itom strings are Latin-1
+    }
+}
+
+
+// Sets aValue, a copy of aParameter, from aText, and checks it against the parameter's range or choices.
+ito::RetVal setValueFromText(const ito::Param& aParameter, const QString& aText, ito::ParamBase& aValue) {
+    bool isNumber = true;
+    switch (aParameter.getType()) {
+    case ito::ParamBase::Char: {
+        const int value = aText.trimmed().toInt(&isNumber);
+        isNumber = isNumber && value >= std::numeric_limits<char>::min() && value <= std::numeric_limits<char>::max();
+        aValue.setVal<char>(static_cast<char>(value));
+        break;
+    }
+    case ito::ParamBase::Int:
+        aValue.setVal<int>(aText.trimmed().toInt(&isNumber));
+        break;
+    case ito::ParamBase::Double:
+        aValue.setVal<double>(aText.trimmed().toDouble(&isNumber));
+        break;
+    default:
+        aValue.setVal<const char*>(aText.toLatin1().constData());
+        break;
+    }
+    if (!isNumber) {
+        return ito::RetVal::format(ito::retError, 0, "%s: '%s' is not a valid number", aParameter.getName(),
+                                   aText.toLatin1().constData());
+    }
+    return apiValidateParam(aParameter, aValue, false, true);
+}
+
+
+// Tools/Try video: tries the video of an itom grabber plugin. The strip on top chooses the plugin and its camera, the
+// region below will show the video and its controls. At most one plugin instance is active: changing the plugin or the
+// camera closes it and opens the new one, closing the dialog closes it.
+class TryVideoDialog final : public QDialog {
+private:
+    static constexpr char csNoPlugin[] = "(none)";
+
+    ito::AddInManager& mAddInManager;
+    QComboBox*         mPluginSelector; // the widgets are children of the dialog
+    QLabel*            mCameraLabel;    // the name of the init parameter the camera field sets
+    QLineEdit*         mCameraField;
+    QLabel*            mStatus;
+    ito::AddInDataIO*  mGrabber = nullptr; // the active plugin instance
+
+public:
+    TryVideoDialog(QWidget* aParent, ito::AddInManager& aAddInManager)
+        : QDialog(aParent)
+        , mAddInManager(aAddInManager)
+        , mPluginSelector(new QComboBox(this))
+        , mCameraLabel(new QLabel(this))
+        , mCameraField(new QLineEdit(this))
+        , mStatus(new QLabel(this)) {
+        setWindowTitle("Try video");
+        resize(1000, 700);
+
+        // The grabber plugins itom has loaded, in its order. The first entry activates none.
+        mPluginSelector->addItem(csNoPlugin);
+        for (QObject* object : *mAddInManager.getDataIOList()) {
+            const auto* const plugin = qobject_cast<ito::AddInInterfaceBase*>(object);
+            if (plugin != nullptr && (plugin->getType() & ito::typeGrabber)) {
+                mPluginSelector->addItem(object->objectName());
+                mPluginSelector->setItemData(mPluginSelector->count() - 1, plugin->getDescription(), Qt::ToolTipRole);
+            }
+        }
+        mStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // a long message must not widen the strip
+
+        auto* strip = new QHBoxLayout;
+        strip->addWidget(new QLabel("Plugin", this));
+        strip->addWidget(mPluginSelector);
+        strip->addSpacing(20);
+        strip->addWidget(mCameraLabel);
+        strip->addWidget(mCameraField, 1);
+        strip->addSpacing(20);
+        strip->addWidget(mStatus, 2);
+
+        auto* videoRegion = new QFrame(this); // the video and its controls, later
+        videoRegion->setFrameShape(QFrame::StyledPanel);
+
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+        // Not a default button: Enter in the camera field applies the camera and must not close the dialog.
+        buttons->button(QDialogButtonBox::Close)->setAutoDefault(false);
+        connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
+        auto* layout = new QVBoxLayout(this);
+        layout->addLayout(strip);
+        layout->addWidget(videoRegion, 1);
+        layout->addWidget(buttons);
+
+        connect(mPluginSelector, &QComboBox::currentIndexChanged, this, [this]() { choosePlugin(); });
+        connect(mCameraField, &QLineEdit::returnPressed, this, [this]() {
+            deactivate();
+            activate();
+        });
+        choosePlugin();
+    }
+
+    // Without a report, the dialog is going. Normally reject() has closed the instance already.
+    ~TryVideoDialog() override {
+        if (mGrabber != nullptr) {
+            mAddInManager.closeAddIn(mGrabber, nullptr);
+        }
+    }
+
+    TryVideoDialog(TryVideoDialog&&) = delete;
+    TryVideoDialog(const TryVideoDialog&) = delete;
+    void operator=(TryVideoDialog&&) = delete;
+    void operator=(const TryVideoDialog&) = delete;
+
+    // The Close button, Esc and the window's close button.
+    void reject() override {
+        deactivate();
+        QDialog::reject();
+    }
+
+private:
+    // The selected plugin's index in itom's list and its init parameters. False for none.
+    bool getSelectedPlugin(int& aIndex, QVector<ito::Param>*& aMandatory, QVector<ito::Param>*& aOptional) const {
+        aIndex = -1;
+        return mPluginSelector->currentIndex() > 0 &&
+               !mAddInManager.getInitParams(mPluginSelector->currentText(), ito::typeDataIO, &aIndex, aMandatory,
+                                            aOptional).containsError() &&
+               aIndex >= 0;
+    }
+
+    // Closes the active plugin, then shows what the new one takes as camera and opens it.
+    void choosePlugin() {
+        deactivate();
+        int                  index     = -1;
+        QVector<ito::Param>* mandatory = nullptr;
+        QVector<ito::Param>* optional  = nullptr;
+        const ito::Param*    parameter = nullptr;
+        if (getSelectedPlugin(index, mandatory, optional)) {
+            parameter = getCameraParameter(*mandatory, *optional);
+        }
+        mCameraLabel->setText(parameter != nullptr ? QString::fromLatin1(parameter->getName()) : QString("Camera"));
+        mCameraField->setText(parameter != nullptr ? getValueText(*parameter) : QString());
+        mCameraField->setToolTip(parameter != nullptr ? QString::fromLatin1(parameter->getInfo()) : QString());
+        mCameraField->setEnabled(parameter != nullptr);
+        activate();
+    }
+
+    // Opens the selected plugin with the camera from the field, the other init parameters at their defaults.
+    void activate() {
+        int                  index     = -1;
+        QVector<ito::Param>* mandatory = nullptr;
+        QVector<ito::Param>* optional  = nullptr;
+        if (!getSelectedPlugin(index, mandatory, optional)) {
+            showResult("No plugin active", ito::retOk);
+            return;
+        }
+        QVector<ito::ParamBase> mandatoryValues(mandatory->cbegin(), mandatory->cend());
+        QVector<ito::ParamBase> optionalValues(optional->cbegin(), optional->cend());
+        ito::RetVal result;
+        const ito::Param* const parameter = getCameraParameter(*mandatory, *optional);
+        if (parameter != nullptr) {
+            ito::ParamBase& value = mandatoryValues.isEmpty() ? optionalValues.first() : mandatoryValues.first();
+            result += setValueFromText(*parameter, mCameraField->text(), value);
+        }
+        const QString name = mPluginSelector->currentText();
+        if (!result.containsError()) {
+            QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+            result +=
+                mAddInManager.initAddIn(index, name, &mGrabber, &mandatoryValues, &optionalValues, false, nullptr);
+            QApplication::restoreOverrideCursor();
+        }
+        if (result.containsError()) {
+            mGrabber = nullptr; // initAddIn has closed it, or it is in an undefined state
+            showResult(QString("%1 not active").arg(name), result);
+        }
+        else {
+            showResult(QString("%1 active").arg(name), result);
+        }
+    }
+
+    // Closes the active plugin instance. There is no capture yet; once there is, it stops here first.
+    void deactivate() {
+        if (mGrabber == nullptr) {
+            return;
+        }
+        const QString name = mGrabber->getBasePlugin()->objectName(); // the selector may show the next one already
+        QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+        const ito::RetVal result = mAddInManager.closeAddIn(mGrabber, nullptr);
+        QApplication::restoreOverrideCursor();
+        mGrabber = nullptr; // after a failure itom keeps it, in an undefined state
+        if (result.containsError()) {
+            showResult(QString("Closing %1 failed").arg(name), result);
+        }
+    }
+
+    // Shows the state and a warning in the strip, an error also in a message box.
+    void showResult(const QString& aState, const ito::RetVal& aResult) {
+        QString text = aState;
+        if (aResult.containsWarningOrError() && aResult.hasErrorMessage()) {
+            text += QString(": %1").arg(QString::fromLatin1(aResult.errorMessage()));
+        }
+        mStatus->setText(text);
+        mStatus->setToolTip(text);
+        if (aResult.containsError()) {
+            QMessageBox box(QMessageBox::Critical, windowTitle(), text, QMessageBox::Ok, this);
+            box.setTextFormat(Qt::PlainText);
+            box.exec();
+        }
+    }
+};
+
 } // namespace
 
 
@@ -446,7 +692,7 @@ int main(int aArgc, char* aArgv[]) {
     // Created by File/Open.
     std::unique_ptr<deflectometry::Deflectometry> experiment;
 
-    // Main menu. Tools and View are still empty.
+    // Main menu. View is still empty.
     QMenu* fileMenu = window.menuBar()->addMenu("&File");
     QAction* openAction = fileMenu->addAction("&Open...");
     openAction->setShortcut(QKeySequence::Open);
@@ -487,7 +733,12 @@ int main(int aArgc, char* aArgv[]) {
         }
     });
     QObject::connect(cancelAction, &QAction::triggered, &window, [&runner]() { runner.cancel(); });
-    window.menuBar()->addMenu("&Tools");
+    QMenu* toolsMenu = window.menuBar()->addMenu("&Tools");
+    QAction* tryVideoAction = toolsMenu->addAction("Try &video...");
+    QObject::connect(tryVideoAction, &QAction::triggered, &window, [&window, addInManager]() {
+        TryVideoDialog dialog(&window, *addInManager);
+        dialog.exec();
+    });
     window.menuBar()->addMenu("&View");
     QMenu* helpMenu = window.menuBar()->addMenu("&Help");
     QAction* aboutAction = helpMenu->addAction("&About");
