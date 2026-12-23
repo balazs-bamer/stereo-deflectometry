@@ -11,6 +11,8 @@ noise:
 phaseMeasure:
   type: 7
 camera:
+  plugin: OpenCVGrabber  # the itom grabber plugin of the camera
+  settings: {}  # camera-specific settings that the other keys don't cover, name: value, both strings
   id: 0  # /dev/video0
   resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
   pixelSize: 0.00345

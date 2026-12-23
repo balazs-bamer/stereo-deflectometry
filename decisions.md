@@ -259,7 +259,13 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 - **Camera.**
   - Monochrome: because a Bayer filter and demosaicing couple neighbouring pixels in color cameras.
   - Linear raw output with 10–12 bits, gamma and all automatic processing off, manual exposure and gain.
-  - A global shutter is optional, because the scene is static. 2–5 MP is enough; calibration matters more than resolution. Example: industrial cameras with Sony IMX264 or IMX250.
+  - A global shutter is optional, because the scene is static. Example: industrial cameras with Sony IMX264 or IMX250, 5 MP with 3.45 µm pixels.
+- **Camera resolution: 2–5 MP, and at least about 1000 rows.** Calibration matters more than resolution. The numbers are for the test setup: a 160 mm mirror 514 mm from the camera, a 25 mm lens at f/8, 3.45 µm pixels.
+  - The pixel count doesn't set the slope accuracy. A pixel's slope comes from its decoded phase and the calibration. More pixels sample the mirror more finely and give the fit more data to average, but more frames average as well.
+  - The oblique view is the bottleneck. Seen at 71° from its normal, the mirror's 160 mm shrink to about 52 mm along the image height. It gets about 2360 columns of 0.07 mm, but only about 770 rows of 0.21 mm.
+  - The figure, zones and a turned edge a few mm wide need about 300–400 samples across the diameter in the worst direction. With the mirror in about 37 % of the image height, that takes about 1000 rows.
+  - The optics cap the gain from more pixels. At f/8 the diffraction spot, 2.44·λ·N = 10.7 µm, covers 3 pixels. Along the view the mirror is about 150 mm deep, so with the focus at its centre its near and far ends blur by 21–28 µm on the sensor. That is 6–8 pixels, a mirror strip about 1.4 mm long.
+  - 5 MP still pays: margin for mirrors that fill less of the frame, 2×2 binning, and more direct-view correspondences for the pose. It costs data volume and fit time.
 - **Lens.** A fixed focal length C-mount lens, 12–25 mm, with low distortion and lockable focus and iris. Slight telephoto with a 20–25° field, so vignetting stays mild.
 - **Display.**
   - IPS or OLED: gamma and brightness change less with the viewing angle than on TN or VA panels.
@@ -275,6 +281,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 - The screen's cover glass is read and written (`coverThickness`), but nothing refracts at it yet: the rendering and the backtrace still see the bare pixels.
 - Visualization: a VTK view in the GUI, and optionally a glTF export for Blender. Field-of-view pyramids from the real backtrace rays of the border pixels.
 - Whether the direct-view band pins the pose down to the µrad level is a simulation question. The band should be as large and spread as possible, ideally overlapping the screen region the reflections use.
+- The test setup views the mirror at about 71° from its normal. There the left–right slope moves the reflected ray only 0.37 times as far as the front–back slope does, so its noise and calibration errors grow almost threefold. Both cameras look from the front, so stereo doesn't help. A less oblique view would also give more rows on the mirror and need less depth of field. How far the cameras can move toward the mirror's normal without blocking the screen or losing the direct-view band is a simulation question.
 - `Camera::capture()`, the decoding and the fit are still TODOs. Neither transfer function is applied yet.
 - `blueprint.yaml` lists both reference mirror formats as a template; a real file has one.
 
@@ -294,6 +301,8 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | `mirror/reference/zernike` | `MirrorZernike` (private) | Analytic test surfaces in the OSA/ANSI convention. Opticians' language, but global, so only for references and diagnostics. |
 | `mirror/fit` | `Deflectometry::mMirrorFit`: `MirrorThbs::mRadius`, `mValidRadius`, `mSurface` | The measured mirror, a cubic THB height field (see above). `radius`: rays outside the aperture are rejected. `validRadius`: the surface is trusted only where data was fitted. A spline in the input is rejected; the fit writes its result here. |
 | `camera/resolution`, `pixelSize`, `bitDepth` | `Device::mWidth`, `mHeight`, `mPixelSize`, `mBitDepth` | Shared by camera and display. The bit depth is 8..16; the display supports only 8 for now. 12 camera bits make quantization negligible next to the shot noise. |
+| `camera/plugin` | `CameraReal::mPlugin` | Real runs only. The itom grabber plugin of the camera, OpenCVGrabber for now. Required and not empty. |
+| `camera/settings` | `CameraReal::mSettings` | Real runs only. Camera-specific settings that the other keys don't cover, a map of strings to strings, empty for now. Required, `{}` if empty. |
 | `camera/id` | `CameraReal::mId` | Selects the V4L2 device. |
 | `camera/directCalibrationViewBand` | `Camera::mDirectCalibrationViewBand` | The top band sees the screen directly: the camera pose of every run, the stereo pose, and a drift check. |
 | `camera/fStop` | `Camera::mFstop` | Fixed between calibration and measurement, because it moves the pixels' pupil crossings. It balances contrast and depth of field against light and diffraction. |

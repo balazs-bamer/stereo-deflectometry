@@ -2,8 +2,8 @@
 // it again to a tmp2 file, as the application's load and save do. The tmp file must hold the same data as the
 // original, compared as YAML nodes, so comments, map order and formatting don't count. The two written files must be
 // identical. Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if a check
-// fails. Separate tests check that Deflectometry rejects a missing or wrong wavelength, and a calibration node
-// without its date.
+// fails. Separate tests check that Deflectometry rejects a missing or wrong wavelength, a missing or wrong real camera
+// plugin or settings, and a calibration node without its date, and that it writes the camera settings back as read.
 
 #include "Deflectometry.h"
 
@@ -219,6 +219,42 @@ TEST(DeflectometryWavelength, IsRequiredAndVisible) {
     YAML::Node node = YAML::Clone(original);
     node["wavelength"] = wrong;
     EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << wrong;
+  }
+}
+
+// The real camera's plugin is required and not empty, its settings a map of strings to strings, required even if
+// empty. No test file has settings, so this one checks that they are written back as read, values YAML could misread
+// too. The file reads without the calibration code too.
+TEST(DeflectometryCameraPlugin, IsRequiredAndSettingsWrittenBack) {
+  YAML::Node const original =
+      YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / "idealRealPhase3ThbSpline.yaml").string());
+  ASSERT_NO_THROW(deflectometry::Deflectometry{original});
+  for(std::string const key : {"plugin", "settings"}) {
+    YAML::Node missing = YAML::Clone(original);
+    missing["camera"].remove(key);
+    EXPECT_THROW(deflectometry::Deflectometry{missing}, YAML::RepresentationException) << key;
+  }
+  YAML::Node empty = YAML::Clone(original);
+  empty["camera"]["plugin"] = "";
+  EXPECT_THROW(deflectometry::Deflectometry{empty}, YAML::RepresentationException);
+  for(std::string const wrong : {"x", "[a, b]", "{a: }", "{a: [1, 2]}", "{a: {b: c}}", "{[a]: b}"}) {
+    YAML::Node node = YAML::Clone(original);
+    node["camera"]["settings"] = YAML::Load(wrong);
+    EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << wrong;
+  }
+  YAML::Node node = YAML::Clone(original);
+  node["camera"]["settings"] = YAML::Load(R"({integration_time: 0.05, flip: "null", blank: "", "a: b": "x, y"})");
+  deflectometry::Deflectometry const experiment(node);
+  YAML::Emitter emitter;
+  experiment.exportTo(emitter);
+  ASSERT_TRUE(emitter.good()) << emitter.GetLastError();
+  YAML::Node const written = YAML::Load(emitter.c_str())["camera"]["settings"];
+  ASSERT_TRUE(written.IsMap());
+  EXPECT_EQ(written.size(), node["camera"]["settings"].size());
+  for(auto const& entry : node["camera"]["settings"]) {
+    std::string const name = entry.first.Scalar();
+    ASSERT_TRUE(written[name] && written[name].IsScalar()) << name;
+    EXPECT_EQ(written[name].Scalar(), entry.second.Scalar()) << name;
   }
 }
 
