@@ -3,9 +3,12 @@
 // original, compared as YAML nodes, so comments, map order and formatting don't count. The two written files must be
 // identical. Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if a check
 // fails. Separate tests check that Deflectometry rejects a missing or wrong wavelength, a missing or wrong real camera
-// plugin or settings, and a calibration node without its date, and that it writes the camera settings back as read.
+// plugin or settings, a calibration node without its date, and a missing or wrong display whiteLuminance, camera
+// responsivity or lensTransmission, and that it writes the camera settings back as read. Another checks the simulated
+// camera's light and that a signal clipping at display white or fringes too faint for the camera's range are rejected.
 
 #include "Deflectometry.h"
+#include "mathUtil.h"
 
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>
@@ -268,6 +271,78 @@ TEST(DeflectometryCalibrationDate, IsRequired) {
     node[device]["calibration"].remove("date");
     EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << device;
   }
+}
+
+// The display's whiteLuminance is required and positive, for the real display too. The simulated camera's responsivity
+// is required and positive, its lensTransmission required and in (0 : 1].
+TEST(DeflectometryLight, IsRequiredAndValid) {
+  for(std::string const file : {"idealSimulationPhase3ThbSpline.yaml", "idealRealPhase3ThbSpline.yaml"}) {
+    YAML::Node const original = YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / file).string());
+    ASSERT_NO_THROW(deflectometry::Deflectometry{original}) << file;
+    YAML::Node missing = YAML::Clone(original);
+    missing["display"].remove("whiteLuminance");
+    EXPECT_THROW(deflectometry::Deflectometry{missing}, YAML::RepresentationException) << file;
+    for(std::string const wrong : {"0", "-400", ".nan", ".inf"}) {
+      YAML::Node node = YAML::Clone(original);
+      node["display"]["whiteLuminance"] = wrong;
+      EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << file << ": " << wrong;
+    }
+  }
+  YAML::Node const original =
+      YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / "idealSimulationPhase3ThbSpline.yaml").string());
+  for(std::string const key : {"responsivity", "lensTransmission"}) {
+    YAML::Node missing = YAML::Clone(original);
+    missing["camera"]["simulated"].remove(key);
+    EXPECT_THROW(deflectometry::Deflectometry{missing}, YAML::RepresentationException) << key;
+  }
+  for(std::string const wrong : {"0", "-1", ".nan", ".inf"}) {
+    YAML::Node node = YAML::Clone(original);
+    node["camera"]["simulated"]["responsivity"] = wrong;
+    EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << "responsivity " << wrong;
+  }
+  for(std::string const wrong : {"0", "-0.5", "1.01", ".nan", ".inf"}) {
+    YAML::Node node = YAML::Clone(original);
+    node["camera"]["simulated"]["lensTransmission"] = wrong;
+    EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << "lensTransmission " << wrong;
+  }
+  YAML::Node lossless = YAML::Clone(original);
+  lossless["camera"]["simulated"]["lensTransmission"] = "1";
+  EXPECT_NO_THROW(deflectometry::Deflectometry{lossless});
+}
+
+// The simulated camera collects π/4 · whiteLuminance · lensTransmission / fStop² · responsivity electrons per second on
+// the optical axis from display white, 29756.25 in the test files at f/8, the former whiteElectronRate. Display white
+// with the larger ambient light must stay below 0.95 of full scale, and the fringes from display black to white must
+// span at least 0.3. The exposures 0.1 % inside and outside either limit also check the rate to 0.1 %.
+TEST(DeflectometrySignal, FitsTheCameraRange) {
+  YAML::Node const original =
+      YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / "idealSimulationPhase3ThbSpline.yaml").string());
+  ASSERT_NO_THROW(deflectometry::Deflectometry{original});
+  ASSERT_EQ(original["camera"]["gain"].as<double>(), 0.);
+  YAML::Node const display = original["display"]["simulated"];
+  PolynomApprox const transferFunction(display["transferFunction"]);
+  double const blackLevel = display["blackLevel"].as<double>();
+  double const black      = transferFunction.eval(0.) + blackLevel;
+  double const white      = transferFunction.eval(1.) + blackLevel;
+  double const ambient    = std::max(original["ambientLight"][0].as<double>(), original["ambientLight"][1].as<double>());
+  double const fullWell   = original["camera"]["fullWell"].as<double>();
+  double constexpr rate   = 29756.25;
+  // The configuration with the exposure that gives aSignal of full scale for aLuminance relative to display white.
+  auto const exposed = [&](double const aSignal, double const aLuminance) {
+    YAML::Node node = YAML::Clone(original);
+    node["camera"]["exposure"] = aSignal * fullWell / (aLuminance * rate);
+    return node;
+  };
+  EXPECT_NO_THROW(deflectometry::Deflectometry{exposed(.95 * .999, white + ambient)});
+  EXPECT_THROW(deflectometry::Deflectometry{exposed(.95 * 1.001, white + ambient)}, YAML::RepresentationException);
+  EXPECT_NO_THROW(deflectometry::Deflectometry{exposed(.3 * 1.001, white - black)});
+  EXPECT_THROW(deflectometry::Deflectometry{exposed(.3 * .999, white - black)}, YAML::RepresentationException);
+  // From f/8 to f/4 the light is 4 times as much, so the file's exposure clips, and a quarter of it is fine again.
+  YAML::Node opened = YAML::Clone(original);
+  opened["camera"]["fStop"] = 4;
+  EXPECT_THROW(deflectometry::Deflectometry{opened}, YAML::RepresentationException);
+  opened["camera"]["exposure"] = original["camera"]["exposure"].as<double>() / 4.;
+  EXPECT_NO_THROW(deflectometry::Deflectometry{opened});
 }
 
 } // namespace

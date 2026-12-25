@@ -33,6 +33,11 @@ public:
     DisplaySimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise);
     virtual ~DisplaySimulated() = default;
 
+    // The luminance relative to white at normal incidence for aCode, the code over full scale in [0 : 1]:
+    // mSimulatedTransferFunction plus mBlackLevel. The luminance falloff only lowers it.
+    double      getSimulatedLuminance(double const aCode) const {
+        return mSimulatedTransferFunction.eval(aCode) + mBlackLevel;
+    }
     Values      getPixels(Rays const& aRaysInWorldSpace) const { return {}; } // TODO
     Locations2d getLocations(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
     void        renderCameraCalibrationSpot(double const aWorldX, double const aWorldY, double const aRadius) override {} // TODO

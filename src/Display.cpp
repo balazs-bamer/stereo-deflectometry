@@ -22,6 +22,12 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
     else {} // nothing to do
     mContrast   = readNonNegative(aNode, csYamlKeyContrast);
     mBrightness = readNonNegative(aNode, csYamlKeyBrightness);
+    auto const nodeWhiteLuminance = YAML::requireKey(aNode, csYamlKeyWhiteLuminance);
+    mWhiteLuminance = nodeWhiteLuminance.as<double>();
+    if(!(std::isfinite(mWhiteLuminance) && mWhiteLuminance > 0.)) {
+        throw YAML::RepresentationException(nodeWhiteLuminance.Mark(), "Display: whiteLuminance must be positive");
+    }
+    else {} // nothing to do
     mSettleTime = readNonNegative(aNode, csYamlKeySettleTime);
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {
@@ -46,9 +52,10 @@ double Display::readNonNegative(YAML::Node const& aNode, char const* const aKey)
 
 void Display::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
-    aEmitter << YAML::Key << csYamlKeyContrast   << YAML::Value << YAML::exactPrecision() << mContrast
-             << YAML::Key << csYamlKeyBrightness << YAML::Value << YAML::exactPrecision() << mBrightness
-             << YAML::Key << csYamlKeySettleTime << YAML::Value << YAML::exactPrecision() << mSettleTime;
+    aEmitter << YAML::Key << csYamlKeyContrast       << YAML::Value << YAML::exactPrecision() << mContrast
+             << YAML::Key << csYamlKeyBrightness     << YAML::Value << YAML::exactPrecision() << mBrightness
+             << YAML::Key << csYamlKeyWhiteLuminance << YAML::Value << YAML::exactPrecision() << mWhiteLuminance
+             << YAML::Key << csYamlKeySettleTime     << YAML::Value << YAML::exactPrecision() << mSettleTime;
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyDate << YAML::Value << mCalibrationDate.toString();

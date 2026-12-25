@@ -23,7 +23,8 @@ namespace deflectometry {
 // point (PSF below), reject everything outside the two vignetting curves.
 // += mAmbient                                       !only in simulation!
 // *= cos⁴ of the calibrated ray's angle to the axis !only in simulation!
-// *= mWhiteElectronRate · mExposure: electrons      !only in simulation!
+// *= getWhiteElectronRate() · mExposure: electrons  !only in simulation!
+//    the rate is π/4 · whiteLuminance · lensTransmission / fStop² · responsivity, see CameraSimulated
 // add shot noise: Poisson, variance = electrons     !only in simulation!
 // *= 10^(mGain / 20) / mFullWell: full scale is 1   !only in simulation!
 // clip at 1                                         !only in simulation!
@@ -77,7 +78,8 @@ protected:
     double                   mExposure;
     // The analog gain in dB, 20·log10 of the amplification before the ADC. 0 is the camera's base gain.
     // Negative values are rejected, because the full well is defined at 0 dB.
-    double                   mGain;
+    double                   mGainDb;
+    double                   mGainFactor;
     // The electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise.
     // At mGain the full scale is reached at mFullWell / 10^(mGain / 20) electrons.
     double                   mFullWell;

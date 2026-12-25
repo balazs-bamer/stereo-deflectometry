@@ -15,6 +15,7 @@
 #include "yamlHelpers.h"
 
 #include <cmath>
+#include <format>
 #include <stdexcept>
 #include <thread>
 #include <chrono>
@@ -133,10 +134,30 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
             throw YAML::RepresentationException(nodeAmbientLight.Mark(), "Invalid or missing ambient light.");
         }
         else {} // nothing to do
+        // The camera's range must fit the display's, on the optical axis, where cos⁴ is 1. The display's luminance
+        // falloff only lowers the signal.
+        auto const&  camera  = dynamic_cast<CameraSimulated const&>(*mCamera);
+        auto const&  display = dynamic_cast<DisplaySimulated const&>(*mDisplay);
+        double const black   = display.getSimulatedLuminance(0.);
+        double const white   = display.getSimulatedLuminance(1.);
+        double const swing   = camera.getSignal(white - black);
+        if(swing < csSignalSwingMin) {
+            throw YAML::RepresentationException(nodeCamera.Mark(), std::format(
+                "Camera: the fringes span only {:.3f} of full scale, at least {} is needed. Raise exposure or gain, "
+                "the display's whiteLuminance, or open fStop.", swing, csSignalSwingMin));
+        }
+        else {} // nothing to do
         for(uint32_t i = 0u; i < gsCameraPositionCount; ++i) {
             mAmbientLights[i] = nodeAmbientLight[i].as<double>();
             if(!std::isfinite(mAmbientLights[i]) || mAmbientLights[i] < 0.) {
                 throw YAML::RepresentationException(nodeAmbientLight[i].Mark(), "Ambient light must be finite and non-negative.");
+            }
+            else {} // nothing to do
+            double const peak = camera.getSignal(white + mAmbientLights[i]);
+            if(peak >= csSignalPeakMax) {
+                throw YAML::RepresentationException(nodeAmbientLight[i].Mark(), std::format(
+                    "Camera: display white with this ambient light gives {:.3f} of full scale, the shot noise needs it "
+                    "below {}. Lower exposure or gain, the display's whiteLuminance, or close fStop.", peak, csSignalPeakMax));
             }
             else {} // nothing to do
         }

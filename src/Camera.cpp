@@ -26,11 +26,12 @@ Camera::Camera(YAML::Node const& aNode, double const aWavelength, Noise const& a
     }
     else {} // nothing to do
     auto const nodeGain = YAML::requireKey(aNode, csYamlKeyGain);
-    mGain = nodeGain.as<double>();
-    if(!(std::isfinite(mGain) && mGain >= 0.)) {
+    mGainDb = nodeGain.as<double>();
+    if(!(std::isfinite(mGainDb) && mGainDb >= 0.)) {
         throw YAML::RepresentationException(nodeGain.Mark(), "Camera: gain must be finite and non-negative");
     }
     else {} // nothing to do
+    mGainFactor = std::pow(10.0, mGainDb / 20.0);
     auto const nodeFullWell = YAML::requireKey(aNode, csYamlKeyFullWell);
     mFullWell = nodeFullWell.as<double>();
     if(!(std::isfinite(mFullWell) && mFullWell > 0.)) {
@@ -94,7 +95,7 @@ void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     aEmitter << YAML::Key << csYamlKeyDcvb << YAML::Value << YAML::exactPrecision() << mDirectCalibrationViewBand;
     aEmitter << YAML::Key << csYamlKeyExposure << YAML::Value << YAML::exactPrecision() << mExposure;
-    aEmitter << YAML::Key << csYamlKeyGain     << YAML::Value << YAML::exactPrecision() << mGain;
+    aEmitter << YAML::Key << csYamlKeyGain     << YAML::Value << YAML::exactPrecision() << mGainDb;
     aEmitter << YAML::Key << csYamlKeyFullWell << YAML::Value << YAML::exactPrecision() << mFullWell;
     aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
     if(mCalibrated) {

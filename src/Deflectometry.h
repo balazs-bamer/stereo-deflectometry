@@ -17,6 +17,11 @@ class Deflectometry final {
 private:
     static constexpr double csColorLimitBlue         = 0.0004;  // both in mm
     static constexpr double csColorLimitRed          = 0.0007;
+    // The simulated camera's linear signal on the optical axis, full scale is 1. Display white with the ambient light
+    // must stay below csSignalPeakMax, which leaves room for the shot noise, about 0.01 at 10000 electrons full well. The
+    // fringes, from display black to white, must span at least csSignalSwingMin.
+    static constexpr double csSignalPeakMax          = 0.95;
+    static constexpr double csSignalSwingMin         = 0.3;
     static constexpr char csYamlKeySimulation[]      = "simulation";
     static constexpr char csYamlKeyWavelength[]      = "wavelength";
     static constexpr char csYamlKeyNoise[]           = "noise";

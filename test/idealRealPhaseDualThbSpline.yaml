@@ -20,13 +20,13 @@ camera:
   settings: {}  # camera-specific settings that the other keys don't cover, name: value, both strings
   id: 0  # /dev/video0
   resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
-  pixelSize: 0.00345
+  pixelSize: 0.0029
   bitDepth: 12
   directCalibrationViewBand: 0.3  # the mirror starts at 33.1 % of the image height, the screen's bottom edge is at 12.5-26.9 %
   fStop: 8  # the f-stop of the calibration and the experiment.
   exposure: 0.25  # exposure time in seconds, here 15 display refresh periods at 60 Hz. Only simulation uses it, for real only documentation.
   gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
-  fullWell: 10000  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
+  fullWell: 39750  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
   calibration:  # ideal: linear, no vignetting, no distortion, flat field of focus, no blur
     date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second
     transferFunction:  # variable: the camera output normed into [0 : 1]. Result: the linear signal, full scale is 1.
@@ -94,6 +94,7 @@ display:
   bitDepth: 8
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
+  whiteLuminance: 400  # cd/m² of full white at the contrast and brightness above. A typical LCD TV value until measured or taken from the datasheet. With the camera's lensTransmission, fStop and responsivity it gives π/4 · whiteLuminance · lensTransmission / fStop² lux on the sensor. Simulation uses it, for real only documentation.
   settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
   calibration:  # yet not calibrated: flat, linear, uniform
     date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second

@@ -4,6 +4,8 @@
 #include "Camera.h"
 
 #include <vector>
+#include <cmath>
+#include <numbers>
 
 
 namespace deflectometry {
@@ -25,7 +27,8 @@ public:
     };
 
 protected:
-    static constexpr char csYamlKeyWhiteElectronRate[] = "whiteElectronRate";
+    static constexpr char csYamlKeyResponsivity[]      = "responsivity";
+    static constexpr char csYamlKeyLensTransmission[]  = "lensTransmission";
     static constexpr char csYamlKeyLens[]              = "lens";
     static constexpr char csYamlKeyFrontFromSensor[]   = "frontFromSensor";
     static constexpr char csYamlKeyOpenFstop[]         = "openFstop";
@@ -41,9 +44,12 @@ protected:
 
     // The simulated mirror the rendered image comes from. Real runs have none.
     Mirror&                  mMirrorRef;
-    // Electrons per second that a pixel on the optical axis collects from the display white seen via the mirror.
-    // The white signal is then whiteElectronRate · exposure · 10^(gain/20) / fullWell.
-    double                   mWhiteElectronRate;
+    // Electrons per lux·second that a pixel collects: its area × quantum efficiency × photons per lumen of the display
+    // white. Measured on the real setup by photon transfer and copied in, so the simulated shot noise matches.
+    double                   mResponsivity;
+    // The lens's transmission for the display white, in (0 : 1]. The coatings decide it and the lens data lacks them,
+    // so it is typed in, not traced.
+    double                   mLensTransmission;
     // The camera's response to simulate, applied after clipping and before quantization, the counterpart of the
     // display's simulated transfer function. The calibration's transferFunction is meant to invert it.
     // input: the linear signal, full scale is 1, output: the camera output in [0 : 1]
@@ -58,15 +64,31 @@ protected:
     double                   mOpenFstop       = 0.;
 
 public:
-    // Reads the simulated node of aNode, which is required: whiteElectronRate and transferFunction, and optionally the
-    // lens with frontFromSensor and openFstop. Without the calibration code the calibration node is required too, because
-    // nothing could calibrate the camera, so the simulation renders and reconstructs with the given one.
+    // Reads the simulated node of aNode, which is required: responsivity, lensTransmission and transferFunction, and
+    // optionally the lens with frontFromSensor and openFstop. Without the calibration code the calibration node is
+    // required too, because nothing could calibrate the camera, so the simulation renders and reconstructs with the given
+    // one.
     CameraSimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise, Mirror& aMirrorRef,
                     MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~CameraSimulated() = default;
 
     // Writes what Camera writes, then the simulated node as read.
     void exportEntries(YAML::Emitter& aEmitter) const override;
+
+    // Electrons per second that a pixel on the optical axis collects from the display white: the sensor illuminance
+    // π/4 · whiteLuminance · lensTransmission / fStop² in lux, times the responsivity. Off axis cos⁴ lowers it. Strictly
+    // the working f-number N·(1 + m/p) belongs here, see getDiffractionSpread(), a few % less light at our distances,
+    // which a measured responsivity already contains.
+    double getWhiteElectronRate() const {
+        return std::numbers::pi / 4. * mDisplay.getWhiteLuminance() * mLensTransmission / (mFstop * mFstop) * mResponsivity;
+    }
+
+    // The linear signal on the optical axis before clipping, full scale is 1, for aLuminance relative to display white,
+    // the ambient light included: aLuminance · getWhiteElectronRate() · exposure · 10^(gain/20) / fullWell.
+    double getSignal(double const aLuminance) const {
+        return aLuminance * getWhiteElectronRate() * mExposure * mGainFactor / mFullWell;
+    }
+
 
     cv::Mat        capture() override { return {}; } // TODO
     PixelLocations getEstimatedPixelLocations() const override { return {}; } // TODO

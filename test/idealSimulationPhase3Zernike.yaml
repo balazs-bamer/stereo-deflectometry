@@ -12,15 +12,16 @@ phaseMeasure:
   type: 3
 camera:
   resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
-  pixelSize: 0.00345
+  pixelSize: 0.0029
   bitDepth: 12
   directCalibrationViewBand: 0.3  # the mirror starts at 33.1 % of the image height, the screen's bottom edge is at 12.5-26.9 %
   fStop: 8  # the f-stop of the calibration and the experiment.
   exposure: 0.25  # exposure time in seconds, here 15 display refresh periods at 60 Hz. Only simulation uses it, for real only documentation.
   gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
-  fullWell: 10000  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
+  fullWell: 39750  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
   simulated:
-    whiteElectronRate: 29756.25  # electrons per second in a pixel on the optical axis directly from display white: 160000 at f/3.45 times (3.45/8)². Here white gives 0.74 of full scale.
+    responsivity: 6735.437191649012  # electrons per lux·second that a pixel collects: its area × quantum efficiency × photons per lumen of the display white, measured by photon transfer. As in the blueprint: 160000 electrons per second on the optical axis from display white at f/3.45, here at f/8 29756.25. Here white gives 0.74 of full scale.
+    lensTransmission: 0.9  # the lens's transmission for the display white. The coatings decide it and the lens data lacks them: about 0.9 for a multi-coated lens.
     transferFunction:  # the response to simulate. Variable: the linear signal after clipping, full scale is 1. Result: the camera output in [0 : 1]. Here linear.
       degrees: [1]
       xMins: [0]
@@ -118,6 +119,7 @@ display:
   bitDepth: 8
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
+  whiteLuminance: 400  # cd/m² of full white at the contrast and brightness above. A typical LCD TV value until measured or taken from the datasheet. With the camera's lensTransmission, fStop and responsivity it gives π/4 · whiteLuminance · lensTransmission / fStop² lux on the sensor. Simulation uses it, for real only documentation.
   settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
   simulated:  # flat and uniform, with the panel's datasheet response and black level. The defects of the screen to simulate.
     blackLevel: 0.0006  # added to the transferFunction output, relative to display white: 1 / contrast ratio. Datasheet: 1667:1.

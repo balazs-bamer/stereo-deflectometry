@@ -13,13 +13,13 @@ phaseMeasure:
 camera:
   id: 1                              # 0s
   resolution: [1920, 1080]           # 0d
-  pixelSize: 0.00345                 # 0d
+  pixelSize: 0.0029                 # 0d
   bitDepth: 12                       # 0d
   directCalibrationViewBand: 0.3     # 1s, 7c
   fStop: 3.45                        # 0s
   exposure: 0.05                     # 0c
   gain: 0                            # 0s
-  fullWell: 10000                    # 0d
+  fullWell: 39750                    # 0d
   simulated:
     whiteElectronRate: 160000        # 0s
     transferFunction:                # 0s

@@ -97,7 +97,8 @@ ExternalProject_Add(itomProject
         "-DCMAKE_CXX_COMPILER:FILEPATH=${CMAKE_CXX_COMPILER}"
         "-DQt6_DIR:PATH=${Qt6_DIR}"
         "-DOpenCV_DIR:PATH=${OpenCV_DIR}"
-        -DBUILD_QTVERSION:STRING=Qt6
+        -DENABLE_ITOM_EXTERNAL:BOOL=OFF
+        -DBUILD_ITOM_EXTERNAL:BOOL=OFF
         -DBUILD_WITH_PCL:BOOL=OFF              # no point clouds, saves the PCL and VTK dependency
         -DBUILD_WITH_HELPVIEWER:BOOL=OFF       # qitom help viewer, needs Qt WebEngine
         -DBUILD_ITOM_DESIGNERPLUGINS:BOOL=ON   # plots and widgets, served by ito::StandaloneGraphApi

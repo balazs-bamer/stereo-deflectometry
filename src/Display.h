@@ -20,6 +20,7 @@ namespace deflectometry {
 // apply mSimulatedTransferFunction !only in simulation!
 // add mBlackLevel                  !only in simulation!
 // *= mSimulatedLuminanceFalloff    !only in simulation!
+// The result is the luminance relative to white, which is mWhiteLuminance in cd/m².
 
 // The world coordinate system is tied to the display,
 // with +x right, +y down and +z into the screen, away from the viewer.
@@ -33,6 +34,7 @@ protected:
     static constexpr char csYamlKeyLuminanceFalloff[] = "luminanceFalloff";
     static constexpr char csYamlKeyContrast[]         = "contrast";
     static constexpr char csYamlKeyBrightness[]       = "brightness";
+    static constexpr char csYamlKeyWhiteLuminance[]   = "whiteLuminance";
     static constexpr char csYamlKeySettleTime[]       = "settleTime";
 
     Noise const&  mNoise;
@@ -40,6 +42,9 @@ protected:
     // only with these. Only documentation.
     double        mContrast   = 0.;
     double        mBrightness = 0.;
+    // The luminance of full white in cd/m², at mContrast and mBrightness. The simulated camera takes its light from it,
+    // for real it is documentation, and the camera's responsivity is derived with it.
+    double        mWhiteLuminance = 0.;
     // The time in seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's
     // input lag and the liquid crystal's response. Only the real display waits, in simulation only documentation.
     double        mSettleTime = 0.;
@@ -74,8 +79,9 @@ public:
 
     void exportEntries(YAML::Emitter& aEmitter) const override;
 
-    cv::Mat const& getContent()    const { return mContent; }
-    double         getSettleTime() const { return mSettleTime; }
+    cv::Mat const& getContent()        const { return mContent; }
+    double         getSettleTime()     const { return mSettleTime; }
+    double         getWhiteLuminance() const { return mWhiteLuminance; }
 
     virtual Locations2d getLocations(Rays const& aRaysInWorldSpace) const = 0;
 
