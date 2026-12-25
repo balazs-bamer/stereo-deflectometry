@@ -3,10 +3,11 @@
 // original, compared as YAML nodes, so comments, map order and formatting don't count. The two written files must be
 // identical. Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if a check
 // fails. Separate tests check that Deflectometry rejects a missing or wrong wavelength, a missing or wrong real camera
-// plugin or settings, a calibration node without its date, and a missing or wrong display whiteLuminance, camera
-// quantumEfficiency, responsivity or lensTransmission, and that it writes the camera settings back as read. Others
-// check the simulated camera's light, with the responsivity derived and given, and that a signal clipping at display
-// white or fringes too faint for the camera's range are rejected.
+// plugin or settings, a missing or wrong real display monitor, a calibration node without its date, and a missing or
+// wrong display whiteLuminance, camera quantumEfficiency, responsivity or lensTransmission, and that it writes the
+// camera settings and the display monitor back as read. Others check the simulated camera's light, with the
+// responsivity derived and given, and that a signal clipping at display white or fringes too faint for the camera's
+// range are rejected.
 
 #include "Deflectometry.h"
 #include "mathUtil.h"
@@ -260,6 +261,40 @@ TEST(DeflectometryCameraPlugin, IsRequiredAndSettingsWrittenBack) {
     std::string const name = entry.first.Scalar();
     ASSERT_TRUE(written[name] && written[name].IsScalar()) << name;
     EXPECT_EQ(written[name].Scalar(), entry.second.Scalar()) << name;
+  }
+}
+
+// The real display's monitor is required, a map with the model, a text, not empty. The connector is optional, a text
+// too, and written back only if given. The file reads without the calibration code too.
+TEST(DeflectometryDisplayMonitor, IsRequiredAndWrittenBack) {
+  YAML::Node const original =
+      YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / "idealRealPhase3ThbSpline.yaml").string());
+  ASSERT_NO_THROW(deflectometry::Deflectometry{original});
+  YAML::Node missing = YAML::Clone(original);
+  missing["display"].remove("monitor");
+  EXPECT_THROW(deflectometry::Deflectometry{missing}, YAML::RepresentationException);
+  for(std::string const wrong : {"x", "[a, b]", "{connector: DP-5}", "{model: }", "{model: ''}", "{model: [a]}",
+                                 "{model: a, connector: }", "{model: a, connector: ''}",
+                                 "{model: a, connector: {b: c}}"}) {
+    YAML::Node node = YAML::Clone(original);
+    node["display"]["monitor"] = YAML::Load(wrong);
+    EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << wrong;
+  }
+  for(std::string const given : {"{model: Philips FTV, connector: DP-5}", "{model: 'null'}"}) {
+    YAML::Node node = YAML::Clone(original);
+    node["display"]["monitor"] = YAML::Load(given);
+    deflectometry::Deflectometry const experiment(node);
+    YAML::Emitter emitter;
+    experiment.exportTo(emitter);
+    ASSERT_TRUE(emitter.good()) << emitter.GetLastError();
+    YAML::Node const written = YAML::Load(emitter.c_str())["display"]["monitor"];
+    ASSERT_TRUE(written.IsMap()) << given;
+    EXPECT_EQ(written.size(), node["display"]["monitor"].size()) << given;
+    for(auto const& entry : node["display"]["monitor"]) {
+      std::string const name = entry.first.Scalar();
+      ASSERT_TRUE(written[name] && written[name].IsScalar()) << given << ' ' << name;
+      EXPECT_EQ(written[name].Scalar(), entry.second.Scalar()) << given << ' ' << name;
+    }
   }
 }
 

@@ -162,6 +162,9 @@ display:                   # Philips 42PFL7606K/02, LCD data source: https://tvp
   contrast: 50  # the monitor's menu setting, in its own arbitrary scale. The calibration is valid only with it. Only documentation.
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale. The calibration is valid only with it. Only documentation.
   whiteLuminance: 400  # cd/m² of full white at the contrast and brightness above. A typical LCD TV value until measured or taken from the datasheet. With the camera's lensTransmission, fStop and responsivity it gives π/4 · whiteLuminance · lensTransmission / fStop² lux on the sensor. Simulation uses it, for real only documentation.
+  monitor:  # only for real: the monitor showing the patterns, as the windowing system reports it
+    model: Philips FTV  # the model name from the monitor's EDID, as Qt's QScreen::model() gives it
+    connector: DP-5  # optional, to tell identical monitors apart: the connector it is plugged into. Its name depends on the graphics driver, here NVIDIA's X11 driver.
   # Must be present during deflectometry.
   simulated:  # These are functions describing the defects to be simulated.
     blackLevel: 0.0006  # added to the transferFunction output, relative to display white: 1 / contrast ratio, here 1667:1 from the datasheet.

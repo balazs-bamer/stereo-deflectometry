@@ -6,6 +6,7 @@
 #include "CoordinateTransform.h"
 #include "Deflectometry.h"
 #include "Display.h"
+#include "DisplayReal.h"
 #include "Mirror.h"
 #include "PhaseMeasure.h"
 #include "Progress.h"
@@ -1439,29 +1440,66 @@ QSize getDevicePixels(const QScreen& aScreen) {
 }
 
 
-// The screen for the real display window: one other than the main window's, preferably one of aResolution in device
-// pixels. The main window's if there is no other.
-QScreen* chooseDisplayScreen(const QSize& aResolution, const QScreen* aMainScreen) {
-    QScreen* result = nullptr;
-    QScreen* main   = nullptr;
+// A screen for messages: its connector, model and size, e.g. "DP-5: Philips FTV, 1920 x 1080 pixels".
+QString describeScreen(const QScreen& aScreen) {
+    const QSize   pixels = getDevicePixels(aScreen);
+    const QString model  = aScreen.model().isEmpty() ? QString("no model reported") : aScreen.model();
+    return QString("%1: %2, %3 x %4 pixels")
+        .arg(aScreen.name(), model, QString::number(pixels.width()), QString::number(pixels.height()));
+}
+
+
+// The screen of the real display: the one monitor matching the display's monitor node, its model and, if given, its
+// connector. Qt lists only the monitors that are connected and switched on, but a monitor in standby that stays
+// connected can't be told from one that is on. The monitor must show the display's resolution in device pixels, and
+// not the main window, on aMainScreen, which the full screen display window would cover. Otherwise returns nullptr and
+// the reason in aError.
+QScreen* findDisplayScreen(const deflectometry::DisplayReal& aDisplay, const QScreen* aMainScreen, QString& aError) {
+    const QString model     = QString::fromStdString(aDisplay.getMonitorModel());
+    const QString connector = QString::fromStdString(aDisplay.getMonitorConnector());
+    const QString wanted =
+        connector.isEmpty() ? QString("'%1'").arg(model) : QString("'%1' on %2").arg(model, connector);
+    QList<QScreen*> matches;
+    QString         connected;
     for (QScreen* const screen : QGuiApplication::screens()) {
-        if (screen == aMainScreen) {
-            main = screen;
-        }
-        else if (result == nullptr ||
-                 (getDevicePixels(*screen) == aResolution && getDevicePixels(*result) != aResolution)) {
-            result = screen;
+        connected += QString("\n    %1").arg(describeScreen(*screen));
+        if (screen->model() == model && (connector.isEmpty() || screen->name() == connector)) {
+            matches.append(screen);
         }
     }
-    return result != nullptr ? result : main != nullptr ? main : QGuiApplication::primaryScreen();
+    const QString list = QString("\n\nThe monitor node of the display in the configuration names its model and "
+                                 "connector. The connected monitors, by connector:%1")
+                             .arg(connected);
+    const QSize resolution(static_cast<int>(aDisplay.getWidth()), static_cast<int>(aDisplay.getHeight()));
+    QScreen*    result = nullptr;
+    if (matches.isEmpty()) {
+        aError = QString("The display's monitor %1 isn't connected, or it is switched off.%2").arg(wanted, list);
+    }
+    else if (matches.size() > 1) {
+        aError = QString("%1 monitors are %2, the connector in the display's monitor node must tell them apart.%3")
+                     .arg(QString::number(matches.size()), wanted, list);
+    }
+    else if (getDevicePixels(*matches.front()) != resolution) {
+        aError = QString("The display's monitor %1 doesn't show the display's %2 x %3 pixels. Set its resolution in "
+                         "the system's display settings.")
+                     .arg(describeScreen(*matches.front()), QString::number(resolution.width()),
+                          QString::number(resolution.height()));
+    }
+    else if (matches.front() == aMainScreen) {
+        aError = QString("The main window is on the display's monitor %1, the display window would cover it. Move "
+                         "the main window to another monitor.")
+                     .arg(describeScreen(*matches.front()));
+    }
+    else {
+        result = matches.front();
+    }
+    return result;
 }
 
 
 // The display taking part in the optical system, a window that is not modal and doesn't keep the application running.
-// Real: frameless and full screen on a screen other than the main window's, preferably one of the display's
-// resolution, then pixel for pixel. Esc closes it. With a single screen it is an ordinary window, which would otherwise
-// cover the main window. Simulation: an ordinary window showing what the simulated display shows. The content is
-// fitted into the window, keeping its aspect ratio.
+// Real: frameless and full screen on the display's monitor, pixel for pixel. Esc closes it. Simulation: an ordinary
+// window showing what the simulated display shows. The content is fitted into the window, keeping its aspect ratio.
 class DisplayWindow final : public QWidget {
 private:
     bool   mSimulation;
@@ -1472,6 +1510,10 @@ public:
         setAttribute(Qt::WA_QuitOnClose, false);
         setWindowTitle(aSimulation ? "Display, simulated" : "Display");
         resize(960, 540);
+        if (!aSimulation) {
+            setWindowFlag(Qt::FramelessWindowHint, true);
+            setCursor(Qt::BlankCursor);
+        }
     }
 
     DisplayWindow(DisplayWindow&&) = delete;
@@ -1481,44 +1523,20 @@ public:
 
     bool isSimulation() const { return mSimulation; }
 
-    // Shows the display's content, on top. Returns a warning if the real display can't show it pixel for pixel,
-    // otherwise an empty text. aMainScreen is the main window's.
-    QString showContent(const deflectometry::Display& aDisplay, const QScreen* aMainScreen) {
+    // Shows the display's content, on top. Real: full screen on aScreen, from findDisplayScreen(). Simulation: aScreen
+    // isn't used.
+    void showContent(const deflectometry::Display& aDisplay, QScreen* aScreen) {
         mImage = toDisplayImage(aDisplay);
-        QString warning;
         if (mSimulation) {
             show();
         }
         else {
-            QScreen* const screen = chooseDisplayScreen(mImage.size(), aMainScreen);
-            const QSize    pixels = getDevicePixels(*screen);
-            if (screen == aMainScreen) {
-                warning = QString("There is no screen besides the main window's, so the display window is an ordinary "
-                                  "window, and the pattern is scaled.");
-                setWindowFlag(Qt::FramelessWindowHint, false);
-                unsetCursor();
-                showNormal();
-            }
-            else {
-                if (pixels != mImage.size()) {
-                    warning = QString("The screen %1 has %2 x %3 pixels, but the display %4 x %5, so the pattern is "
-                                      "scaled.")
-                                  .arg(screen->name())
-                                  .arg(pixels.width())
-                                  .arg(pixels.height())
-                                  .arg(mImage.width())
-                                  .arg(mImage.height());
-                }
-                setWindowFlag(Qt::FramelessWindowHint, true);
-                setCursor(Qt::BlankCursor);
-                setScreen(screen);
-                setGeometry(screen->geometry());
-                showFullScreen();
-            }
+            setScreen(aScreen);
+            setGeometry(aScreen->geometry());
+            showFullScreen();
         }
         raise();
         update();
-        return warning;
     }
 
 protected:
@@ -1569,31 +1587,38 @@ Eigen::Vector3d getDirection(double aPan, double aTilt) {
 // of its two positions. The strip on top chooses the position. Real: the configuration's camera, its plugin opened
 // with its id and settings and started, captures continuously. Closing the dialog closes it. Simulation: the simulated
 // camera renders from the chosen position, whose pan and tilt are on the left. They change the experiment, File/Save
-// keeps them.
+// keeps them. If the display can't show the pattern, the dialog shows only why, and Close.
 class AimDialog final : public QDialog {
 private:
     static constexpr double csTiltLimit = 89.9; // the camera frame needs a direction that isn't vertical
 
     ito::AddInManager&            mAddInManager;
     deflectometry::Deflectometry& mExperiment;
-    QComboBox*                    mPosition; // the widgets are children of the dialog
+    QWidget*                      mBody; // the widgets are children of the dialog
+    QLabel*                       mError;
+    QComboBox*                    mPosition;
     QLabel*                       mStatus;
     ImageView*                    mImageView;
     QDoubleSpinBox*               mPan          = nullptr; // simulation only
     QDoubleSpinBox*               mTilt         = nullptr;
     QLabel*                       mLocation     = nullptr;
     bool                          mPosesChanged = false;
+    bool                          mFailed       = false;
     ito::AddInDataIO*             mGrabber      = nullptr; // real only: the camera's plugin instance, started
     std::unique_ptr<Capture>      mCapture;                // from it
 
 public:
-    AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment)
+    // aError: why the display can't show the pattern, empty if it can.
+    AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment,
+              const QString& aError)
         : QDialog(aParent)
         , mAddInManager(aAddInManager)
         , mExperiment(aExperiment)
-        , mPosition(new QComboBox(this))
-        , mStatus(new QLabel(this))
-        , mImageView(new ImageView(this)) {
+        , mBody(new QWidget(this))
+        , mError(new QLabel(this))
+        , mPosition(new QComboBox(mBody))
+        , mStatus(new QLabel(mBody))
+        , mImageView(new ImageView(mBody)) {
         setWindowTitle("Aim cameras");
         resize(1200, 800);
 
@@ -1602,17 +1627,17 @@ public:
         }
         mStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // a long message must not widen the strip
         auto* strip = new QHBoxLayout;
-        strip->addWidget(new QLabel("Camera position", this));
+        strip->addWidget(new QLabel("Camera position", mBody));
         strip->addWidget(mPosition);
         strip->addSpacing(20);
         strip->addWidget(mStatus, 1);
 
         auto* controls = new QHBoxLayout;
-        controls->addWidget(new QLabel("Ratio", this));
+        controls->addWidget(new QLabel("Ratio", mBody));
         controls->addWidget(mImageView->getRatio());
         controls->addWidget(mImageView->getSize());
         controls->addStretch(1);
-        auto* imagePanel  = new QWidget(this);
+        auto* imagePanel  = new QWidget(mBody);
         auto* imageLayout = new QVBoxLayout(imagePanel);
         imageLayout->setContentsMargins(0, 0, 0, 0);
         imageLayout->addWidget(mImageView, 1);
@@ -1622,20 +1647,27 @@ public:
         buttons->button(QDialogButtonBox::Close)->setAutoDefault(false); // Enter in a field must not close
         connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
-        auto* layout = new QVBoxLayout(this);
+        mError->setWordWrap(true);
+        mError->setTextFormat(Qt::PlainText);
+        mError->setTextInteractionFlags(Qt::TextSelectableByMouse); // the model and connector may be copied
+        mError->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+        mError->hide();
+
+        auto* layout = new QVBoxLayout(mBody);
+        layout->setContentsMargins(0, 0, 0, 0);
         layout->addLayout(strip);
         if (mExperiment.isSimulation()) {
             mPan  = makeAngleBox(180.0, "Turns right about the vertical, 0 looks straight at the screen");
             mTilt = makeAngleBox(csTiltLimit, "Looks down from horizontal");
             mPan->setWrapping(true);
-            mLocation = new QLabel(this);
+            mLocation = new QLabel(mBody);
             mLocation->setToolTip("The entrance pupil centre in world coordinates");
-            auto* pose = new QWidget(this);
+            auto* pose = new QWidget(mBody);
             auto* form = new QFormLayout(pose);
             form->addRow("Pan, degrees", mPan);
             form->addRow("Tilt, degrees", mTilt);
             form->addRow("Location, mm", mLocation);
-            auto* region = new QSplitter(Qt::Horizontal, this);
+            auto* region = new QSplitter(Qt::Horizontal, mBody);
             region->addWidget(pose);
             region->addWidget(imagePanel);
             region->setStretchFactor(1, 1); // the image gets the extra space
@@ -1647,10 +1679,17 @@ public:
         else {
             layout->addWidget(imagePanel, 1);
         }
-        layout->addWidget(buttons);
+        auto* outer = new QVBoxLayout(this);
+        outer->addWidget(mBody, 1);
+        outer->addWidget(mError, 1);
+        outer->addWidget(buttons);
 
         connect(mPosition, &QComboBox::currentIndexChanged, this, [this]() { choosePosition(); });
-        if (mExperiment.isSimulation()) {
+        if (!aError.isEmpty()) {
+            fail(aError);
+            resize(800, 400);
+        }
+        else if (mExperiment.isSimulation()) {
             choosePosition();
         }
         else {
@@ -1667,6 +1706,18 @@ public:
     void operator=(const AimDialog&) = delete;
 
     bool havePosesChanged() const { return mPosesChanged; }
+
+    // The display can't show the pattern: closes the camera and shows only aError, and Close. Once.
+    void fail(const QString& aError) {
+        if (mFailed) {
+            return;
+        }
+        deactivate();
+        mFailed = true;
+        mBody->hide();
+        mError->setText(aError);
+        mError->show();
+    }
 
     // The Close button, Esc and the window's close button.
     void reject() override {
@@ -1813,8 +1864,11 @@ private:
                                   Qt::QueuedConnection);
     }
 
-    // Shows the state and a warning in the strip, an error also in a message box.
+    // Shows the state and a warning in the strip, an error also in a message box. Nothing once failed.
     void showResult(const QString& aState, const ito::RetVal& aResult) {
+        if (mFailed) {
+            return;
+        }
         QString text = aState;
         if (aResult.containsWarningOrError() && aResult.hasErrorMessage()) {
             text += QString(": %1").arg(QString::fromLatin1(aResult.errorMessage()));
@@ -1831,7 +1885,9 @@ private:
 
 
 // Tools/Aim cameras: the display renders the aiming pattern and its window shows it, then the modal dialog shows the
-// camera. The display window stays open.
+// camera. The display window closes with the dialog. A real display needs its monitor, see findDisplayScreen(). Without
+// it, or if it goes away or changes its resolution while the dialog is open, the display window is hidden and the
+// dialog shows only why.
 void aimCameras(QMainWindow& aWindow, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment,
                 std::unique_ptr<DisplayWindow>& aDisplayWindow) {
     deflectometry::Display& display = aExperiment.getDisplay();
@@ -1846,17 +1902,47 @@ void aimCameras(QMainWindow& aWindow, ito::AddInManager& aAddInManager, deflecto
         box.exec();
         return;
     }
+    const auto* const real   = dynamic_cast<const deflectometry::DisplayReal*>(&display);
+    QScreen*          screen = nullptr;
+    QString           error;
+    if (real != nullptr) {
+        screen = findDisplayScreen(*real, aWindow.screen(), error);
+    }
     if (aDisplayWindow == nullptr || aDisplayWindow->isSimulation() != aExperiment.isSimulation()) {
         aDisplayWindow = std::make_unique<DisplayWindow>(aExperiment.isSimulation());
     }
-    const QString warning = aDisplayWindow->showContent(display, aWindow.screen());
-    if (!warning.isEmpty()) {
-        QMessageBox box(QMessageBox::Warning, "Aim cameras", warning, QMessageBox::Ok, &aWindow);
-        box.exec();
+    if (error.isEmpty()) {
+        aDisplayWindow->showContent(display, screen);
     }
-    AimDialog dialog(&aWindow, aAddInManager, aExperiment);
+    else {
+        aDisplayWindow->hide();
+    }
+    AimDialog dialog(&aWindow, aAddInManager, aExperiment, error);
     dialog.setWindowModality(Qt::WindowModal); // the display window stays usable
+    if (screen != nullptr) {
+        // Before Qt moves the display window to another screen.
+        const QString described = describeScreen(*screen);
+        QObject::connect(qApp, &QGuiApplication::screenRemoved, &dialog,
+                         [&dialog, &aDisplayWindow, screen, described](QScreen* aRemoved) {
+                             if (aRemoved == screen) {
+                                 aDisplayWindow->hide();
+                                 dialog.fail(QString("The display's monitor %1 has been disconnected or switched off.")
+                                                 .arg(described));
+                             }
+                         });
+        // Disconnected when the screen goes.
+        QObject::connect(screen, &QScreen::geometryChanged, &dialog,
+                         [&dialog, &aDisplayWindow, &aWindow, real]() {
+                             QString changed;
+                             findDisplayScreen(*real, aWindow.screen(), changed);
+                             if (!changed.isEmpty()) {
+                                 aDisplayWindow->hide();
+                                 dialog.fail(changed);
+                             }
+                         });
+    }
     dialog.exec();
+    aDisplayWindow->close();
     if (dialog.havePosesChanged()) {
         aWindow.statusBar()->showMessage("Camera positions changed, File/Save keeps them");
     }

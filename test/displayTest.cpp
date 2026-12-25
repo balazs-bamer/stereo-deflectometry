@@ -48,6 +48,9 @@ std::string calibrationEntry() {
   return ", calibration: " + calibration("[0.5, 0.5]");
 }
 
+// The monitor entry the real display requires, to append to a display node. The simulated display ignores it.
+constexpr char csMonitorEntry[] = ", monitor: {model: Philips FTV}";
+
 class DisplayFringes : public ::testing::Test {
 protected:
   deflectometry::Noise const       mNoise{YAML::Load("seed: 1")};
@@ -124,7 +127,7 @@ TEST(Display, BitDepthIsReadCheckedAndWritten) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   auto const display = [](std::string const& aBitDepthEntry) {
     return YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1" + aBitDepthEntry +
-                      calibrationEntry() + "}");
+                      calibrationEntry() + csMonitorEntry + "}");
   };
   deflectometry::DisplaySimulated const read(display(", bitDepth: 8"), csWavelength, noise);
   EXPECT_EQ(read.getBitDepth(), 8u);
@@ -157,7 +160,7 @@ TEST(Display, ContrastAndBrightnessAreReadCheckedAndWritten) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   auto const display = [](std::string const& aContrast, std::string const& aBrightness, std::string const& aRest = "") {
     return YAML::Load("{resolution: [8, 4], pixelSize: 0.5, bitDepth: 8, settleTime: 0.1, whiteLuminance: 400, contrast: " + aContrast + ", brightness: " +
-                      aBrightness + aRest + "}");
+                      aBrightness + aRest + csMonitorEntry + "}");
   };
   // Written directly under the display, also without a calibration node.
   YAML::Node const out = exported(deflectometry::DisplayReal(display("37.5", "0"), csWavelength, noise));
@@ -191,7 +194,7 @@ TEST(Display, SettleTimeIsRequiredCheckedAndWritten) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   auto const display = [](std::string const& aSettleTimeEntry, std::string const& aRest = "") {
     return YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, whiteLuminance: 400, bitDepth: 8" + aSettleTimeEntry +
-                      aRest + "}");
+                      aRest + csMonitorEntry + "}");
   };
   deflectometry::DisplayReal const real(display(", settleTime: 0.25"), csWavelength, noise);
   EXPECT_EQ(real.getSettleTime(), .25);
@@ -242,7 +245,8 @@ TEST(Display, WithoutSimulatedNoneIsWritten) {
 
 TEST(Display, WithoutCalibrationNoneIsWritten) {
   deflectometry::Noise const       noise(YAML::Load("seed: 1"));
-  deflectometry::DisplayReal const display(YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8}"), csWavelength, noise);
+  deflectometry::DisplayReal const display(YAML::Load(std::string("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8") +
+                                                      csMonitorEntry + "}"), csWavelength, noise);
   EXPECT_FALSE(display.isCalibrated());
   EXPECT_FALSE(exported(display)["calibration"]);
 }
@@ -335,9 +339,9 @@ TEST(Display, CoverThicknessIsRequiredCheckedAndWritten) {
 TEST(Display, RealRejectsSimulated) {
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   EXPECT_NO_THROW(deflectometry::DisplayReal(YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8, calibration: " +
-                                                        calibration("[0.5, 0.5]") + "}"), csWavelength, noise));
+                                                        calibration("[0.5, 0.5]") + csMonitorEntry + "}"), csWavelength, noise));
   EXPECT_THROW(deflectometry::DisplayReal(YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8, simulated: " +
-                                                     simulated("[0.5, 0.5]") + "}"), csWavelength, noise),
+                                                     simulated("[0.5, 0.5]") + csMonitorEntry + "}"), csWavelength, noise),
                YAML::RepresentationException);
 }
 

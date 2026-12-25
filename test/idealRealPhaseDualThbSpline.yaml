@@ -97,6 +97,9 @@ display:
   brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
   whiteLuminance: 400  # cd/m² of full white at the contrast and brightness above. A typical LCD TV value until measured or taken from the datasheet. With the camera's lensTransmission, fStop and responsivity it gives π/4 · whiteLuminance · lensTransmission / fStop² lux on the sensor. Simulation uses it, for real only documentation.
   settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
+  monitor:  # the monitor showing the patterns, as the windowing system reports it
+    model: Philips FTV  # the model name from the monitor's EDID, as Qt's QScreen::model() gives it
+    connector: DP-5  # optional, to tell identical monitors apart: the connector it is plugged into. Its name depends on the graphics driver, here NVIDIA's X11 driver.
   calibration:  # yet not calibrated: flat, linear, uniform
     date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second
     coverThickness: 0  # mm of glass over the emitting layer, refractive index 1.5. 0: none.
