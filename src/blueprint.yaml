@@ -25,7 +25,7 @@ camera:
   fullWell: 39750  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
   quantumEfficiency: 0.88  # electrons per photon at the effective wavelength, from the sensor's QE curve: the IMX585 mono's at 550 nm, between its 91.2 % at 500 nm and 80.9 % at 656 nm. Only simulation uses it, for the responsivity if that is missing, for real only documentation.
   simulated:
-    responsivity: 6735.437191649012  # electrons per lux·second that a pixel collects: its area × quantum efficiency × photons per lumen of the display white, measured by photon transfer. Optional: without it pixel area × quantumEfficiency × 9·10¹⁵ photons per lumen, 66 600 here.
+    responsivity: 6735.437191649012  # optional. Electrons per lux·second that a pixel collects: its area × quantum efficiency × photons per lumen of the display white, measured by photon transfer. Optional: without it pixel area × quantumEfficiency × 9·10¹⁵ photons per lumen, 66 600 here.
     lensTransmission: 0.9  # the lens's transmission for the display white. The coatings decide it and the lens data lacks them: about 0.9 for a multi-coated lens.
     transferFunction:  # the response to simulate. Variable: the linear signal after clipping, full scale is 1. Result: the camera output in [0 : 1].
       degrees: [5]
@@ -36,6 +36,7 @@ camera:
     # lens is needed for simulated CameraFit, which is only used in calibration instead of the real lens.
     # frontFromSensor: distance of the lens's front vertex from the sensor. Only in simulation, with the lens. It sets
     # the focus, here at infinity, because the last thickness is the back focal distance.
+    # optional, calculated if missing.
     frontFromSensor: 115.219741818
     openFstop: 3.45  # the f-stop of the fully open lens, at the stop radius below. fStop closes the stop from it.
     # roc: radius of curvature, 0 is flat; radius: aperture radius; thickness: distance to the next surface.
@@ -102,8 +103,8 @@ camera:
       coefficients: [0.7164118948095906, -0.34025461291482956, 0.08081411472959872, -0.012972122743346477, 0.0015364884925565736, 0.40049414952897294, -0.19021178013641532, 0.045177334970365, -0.007251776950273306, 0.0008589397475760965, 0.2437790475393743, -0.1157810835612964, 0.027499247373265284, -0.004414125100165089, 0.000522832889828377]
       rrmsError: 5.00054894854412e-07
     spread:  # blur in the middle and at the long edge of the image, at the calibrated focus and f-stop
-      middle:   0
-      longEdge: 0
+      middle:   0.002
+      longEdge: 0.0025
 # only needed for initial simulations
 cameraPositions:
   - location: [10, 0, 0] # in world coordinates, the entrance pupil centre: the camera location, simulated or real
@@ -158,8 +159,8 @@ display:                   # Philips 42PFL7606K/02, LCD data source: https://tvp
   pixelSize: 0.4845 # in mm
   bitDepth: 8  # bits per colour channel the display shows
   settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
-  contrast: 50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
-  brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
+  contrast: 50  # the monitor's menu setting, in its own arbitrary scale. The calibration is valid only with it. Only documentation.
+  brightness: 100  # the monitor's menu setting, in its own arbitrary scale. The calibration is valid only with it. Only documentation.
   whiteLuminance: 400  # cd/m² of full white at the contrast and brightness above. A typical LCD TV value until measured or taken from the datasheet. With the camera's lensTransmission, fStop and responsivity it gives π/4 · whiteLuminance · lensTransmission / fStop² lux on the sensor. Simulation uses it, for real only documentation.
   # Must be present during deflectometry.
   simulated:  # These are functions describing the defects to be simulated.

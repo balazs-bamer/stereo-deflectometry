@@ -65,6 +65,7 @@ protected:
     std::vector<LensElement> mLensElements;
     // With a lens: the distance of the lens's front vertex from the sensor, along the optical axis.
     // It places the lens in front of the sensor, so it sets the focus.
+    // If 0, must be calibrated.
     double                   mFrontFromSensor = 0.;
     // With a lens: the f-stop of the fully open lens, where the stop has the radius of the lens node.
     // Camera::mFstop closes the stop from it.

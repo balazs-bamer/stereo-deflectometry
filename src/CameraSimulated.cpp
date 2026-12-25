@@ -62,17 +62,16 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, double const aWaveleng
         // The entrance pupil is the image of the stop through the surfaces before it, so its radius, which is
         // proportional to 1 / f-stop, is proportional to the stop radius.
         mLensElements = readLens(nodeLens, mOpenFstop / mFstop);
-        if(!nodeFrontFromSensor) {
-            throw YAML::RepresentationException(nodeLens.Mark(), "Camera: lens needs a frontFromSensor");
-        }
-        else {} // nothing to do
-        mFrontFromSensor = nodeFrontFromSensor.as<double>();
-        double lastSurface = 0.;  // distance of the last lens surface from the front vertex
-        for(std::size_t i = 0u; i + 1u < mLensElements.size(); ++i) {
-            lastSurface += mLensElements[i].mThickness;
-        }
-        if(!(mFrontFromSensor > lastSurface)) {
-            throw YAML::RepresentationException(nodeFrontFromSensor.Mark(), "Camera: frontFromSensor must put the sensor behind the last lens surface");
+        if(nodeFrontFromSensor) {
+            mFrontFromSensor = nodeFrontFromSensor.as<double>();
+            double lastSurface = 0.;  // distance of the last lens surface from the front vertex
+            for(std::size_t i = 0u; i + 1u < mLensElements.size(); ++i) {
+                lastSurface += mLensElements[i].mThickness;
+            }
+            if(!(mFrontFromSensor > lastSurface)) {
+                throw YAML::RepresentationException(nodeFrontFromSensor.Mark(), "Camera: frontFromSensor must put the sensor behind the last lens surface");
+            }
+            else {} // nothing to do
         }
         else {} // nothing to do
     }
