@@ -26,7 +26,7 @@ namespace deflectometry {
 // *= getWhiteElectronRate() · mExposure: electrons  !only in simulation!
 //    the rate is π/4 · whiteLuminance · lensTransmission / fStop² · responsivity, see CameraSimulated
 // add shot noise: Poisson, variance = electrons     !only in simulation!
-// *= 10^(mGain / 20) / mFullWell: full scale is 1   !only in simulation!
+// *= mGainFactor / mFullWell: full scale is 1       !only in simulation!
 // clip at 1                                         !only in simulation!
 // apply mSimulatedTransferFunction                  !only in simulation!
 // quantize to mBitDepth                             !only in simulation!
@@ -50,6 +50,7 @@ protected:
     static constexpr char csYamlKeyExposure[]            = "exposure";
     static constexpr char csYamlKeyGain[]                = "gain";
     static constexpr char csYamlKeyFullWell[]            = "fullWell";
+    static constexpr char csYamlKeyQuantumEfficiency[]   = "quantumEfficiency";
     static constexpr char csYamlKeySimulated[]           = "simulated";  // read by CameraSimulated
     static constexpr char csYamlKeyTransferFunction[]    = "transferFunction";
     static constexpr char csYamlKeyVignetting[]          = "vignetting";
@@ -73,7 +74,7 @@ protected:
     double                   mDirectCalibrationViewBand = 0.3;
     // The f-stop set on the lens for the calibration and the experiment:
     double                   mFstop = std::numeric_limits<double>::quiet_NaN();
-    // Only simulation uses these three, for real they are only documentation.
+    // Only simulation uses these four, for real they are only documentation.
     // The exposure time in seconds.
     double                   mExposure;
     // The analog gain in dB, 20·log10 of the amplification before the ADC. 0 is the camera's base gain.
@@ -81,8 +82,12 @@ protected:
     double                   mGainDb;
     double                   mGainFactor;
     // The electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise.
-    // At mGain the full scale is reached at mFullWell / 10^(mGain / 20) electrons.
+    // At mGainFactor the full scale is reached at mFullWell / mGainFactor electrons.
     double                   mFullWell;
+    // Electrons per photon at the effective wavelength mWavelength, in (0 : 1], from the sensor's QE curve. It stands
+    // for the average over the display white. Only simulation uses it, for the responsivity when the simulated node
+    // lacks it, see CameraSimulated.
+    double                   mQuantumEfficiency;
     // The origin of the camera frame, the camera location: the centre of the entrance pupil, as in cameraPositions,
     // simulated or real, calibrated or not. A simulated lens has its entrance pupil there, the sensor behind it.
     CoordinateTransform      mTransform2world;

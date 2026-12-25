@@ -38,6 +38,12 @@ Camera::Camera(YAML::Node const& aNode, double const aWavelength, Noise const& a
         throw YAML::RepresentationException(nodeFullWell.Mark(), "Camera: fullWell must be positive");
     }
     else {} // nothing to do
+    auto const nodeQuantumEfficiency = YAML::requireKey(aNode, csYamlKeyQuantumEfficiency);
+    mQuantumEfficiency = nodeQuantumEfficiency.as<double>();
+    if(!(mQuantumEfficiency > 0. && mQuantumEfficiency <= 1.)) {
+        throw YAML::RepresentationException(nodeQuantumEfficiency.Mark(), "Camera: quantumEfficiency must be in (0 : 1]");
+    }
+    else {} // nothing to do
     if(aNode.contains(csYamlKeyCalibration)) {
         auto const nodeCalibration         = aNode[csYamlKeyCalibration];
         mCalibrationDate = Timestamp::read(YAML::requireKey(nodeCalibration, csYamlKeyDate));
@@ -97,6 +103,7 @@ void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::Key << csYamlKeyExposure << YAML::Value << YAML::exactPrecision() << mExposure;
     aEmitter << YAML::Key << csYamlKeyGain     << YAML::Value << YAML::exactPrecision() << mGainDb;
     aEmitter << YAML::Key << csYamlKeyFullWell << YAML::Value << YAML::exactPrecision() << mFullWell;
+    aEmitter << YAML::Key << csYamlKeyQuantumEfficiency << YAML::Value << YAML::exactPrecision() << mQuantumEfficiency;
     aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap

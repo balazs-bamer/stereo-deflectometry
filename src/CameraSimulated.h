@@ -41,12 +41,19 @@ protected:
     static constexpr char csYamlKeyNd[]                = "n_d";
     static constexpr char csYamlKeyVd[]                = "V_d";
     static constexpr char cYamlValueAbbeVd[]           = "AbbeVd";
+    // Photons per lumen of the display white, 1 / (luminous efficacy × mean photon energy): about 300 lm/W and 2.3 eV
+    // for an LCD white. Only roughly, the efficacy differs by some 10 % between displays.
+    static constexpr double csPhotonsPerLumen          = 9e15;
 
     // The simulated mirror the rendered image comes from. Real runs have none.
     Mirror&                  mMirrorRef;
     // Electrons per lux·second that a pixel collects: its area × quantum efficiency × photons per lumen of the display
     // white. Measured on the real setup by photon transfer and copied in, so the simulated shot noise matches.
+    // Optional, without it the pixel area × mQuantumEfficiency × csPhotonsPerLumen.
     double                   mResponsivity;
+    // Whether the simulated node had the responsivity. Only then is it written back, so a derived one follows a changed
+    // quantumEfficiency or pixelSize.
+    bool                     mResponsivityGiven = false;
     // The lens's transmission for the display white, in (0 : 1]. The coatings decide it and the lens data lacks them,
     // so it is typed in, not traced.
     double                   mLensTransmission;
@@ -64,10 +71,10 @@ protected:
     double                   mOpenFstop       = 0.;
 
 public:
-    // Reads the simulated node of aNode, which is required: responsivity, lensTransmission and transferFunction, and
-    // optionally the lens with frontFromSensor and openFstop. Without the calibration code the calibration node is
-    // required too, because nothing could calibrate the camera, so the simulation renders and reconstructs with the given
-    // one.
+    // Reads the simulated node of aNode, which is required: lensTransmission and transferFunction, and optionally the
+    // responsivity and the lens with frontFromSensor and openFstop. Without the calibration code the calibration node
+    // is required too, because nothing could calibrate the camera, so the simulation renders and reconstructs with the
+    // given one.
     CameraSimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise, Mirror& aMirrorRef,
                     MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~CameraSimulated() = default;

@@ -18,12 +18,19 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, double const aWaveleng
     else {} // nothing to do
 #endif
     auto const nodeSimulated        = YAML::requireKey(aNode, csYamlKeySimulated);
-    auto const nodeResponsivity     = YAML::requireKey(nodeSimulated, csYamlKeyResponsivity);
-    mResponsivity = nodeResponsivity.as<double>();
-    if(!(std::isfinite(mResponsivity) && mResponsivity > 0.)) {
-        throw YAML::RepresentationException(nodeResponsivity.Mark(), "Camera: responsivity must be positive");
+    mResponsivityGiven = nodeSimulated.contains(csYamlKeyResponsivity);
+    if(mResponsivityGiven) {
+        auto const nodeResponsivity = nodeSimulated[csYamlKeyResponsivity];
+        mResponsivity = nodeResponsivity.as<double>();
+        if(!(std::isfinite(mResponsivity) && mResponsivity > 0.)) {
+            throw YAML::RepresentationException(nodeResponsivity.Mark(), "Camera: responsivity must be positive");
+        }
+        else {} // nothing to do
     }
-    else {} // nothing to do
+    else {
+        double const pixelSide = mPixelSize * 1e-3;  // m, because lux is lumen per m²
+        mResponsivity = pixelSide * pixelSide * mQuantumEfficiency * csPhotonsPerLumen;
+    }
     auto const nodeLensTransmission = YAML::requireKey(nodeSimulated, csYamlKeyLensTransmission);
     mLensTransmission = nodeLensTransmission.as<double>();
     if(!(mLensTransmission > 0. && mLensTransmission <= 1.)) {
@@ -174,14 +181,17 @@ std::vector<CameraSimulated::LensElement> CameraSimulated::readLens(YAML::Node c
     return result;
 }
 
-// After what Camera writes, the simulated node: responsivity, lensTransmission, then with a lens frontFromSensor,
-// openFstop and the lens in the form readLens() reads, one flow map per element as in the blueprint. The stop gets its
-// radius as read, at openFstop.
+// After what Camera writes, the simulated node: the responsivity if it was read, lensTransmission, then with a lens
+// frontFromSensor, openFstop and the lens in the form readLens() reads, one flow map per element as in the blueprint.
+// The stop gets its radius as read, at openFstop.
 void CameraSimulated::exportEntries(YAML::Emitter& aEmitter) const {
     Camera::exportEntries(aEmitter);
-    aEmitter << YAML::Key << csYamlKeySimulated << YAML::Value << YAML::BeginMap
-             << YAML::Key << csYamlKeyResponsivity     << YAML::Value << YAML::exactPrecision() << mResponsivity
-             << YAML::Key << csYamlKeyLensTransmission << YAML::Value << YAML::exactPrecision() << mLensTransmission
+    aEmitter << YAML::Key << csYamlKeySimulated << YAML::Value << YAML::BeginMap;
+    if(mResponsivityGiven) {
+        aEmitter << YAML::Key << csYamlKeyResponsivity << YAML::Value << YAML::exactPrecision() << mResponsivity;
+    }
+    else {} // nothing to do
+    aEmitter << YAML::Key << csYamlKeyLensTransmission << YAML::Value << YAML::exactPrecision() << mLensTransmission
              << YAML::Key << csYamlKeyTransferFunction << YAML::Value;
     mSimulatedTransferFunction.exportTo(aEmitter);
     if(!mLensElements.empty()) {

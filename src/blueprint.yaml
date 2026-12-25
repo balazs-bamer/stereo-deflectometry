@@ -23,8 +23,9 @@ camera:
   exposure: 0.05  # exposure time in seconds, here 3 display refresh periods at 60 Hz. Only simulation uses it, for real only documentation.
   gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
   fullWell: 39750  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
+  quantumEfficiency: 0.88  # electrons per photon at the effective wavelength, from the sensor's QE curve: the IMX585 mono's at 550 nm, between its 91.2 % at 500 nm and 80.9 % at 656 nm. Only simulation uses it, for the responsivity if that is missing, for real only documentation.
   simulated:
-    responsivity: 6735.437191649012  # electrons per lux·second that a pixel collects: its area × quantum efficiency × photons per lumen of the display white, measured by photon transfer. Here it keeps the former 160000 electrons per second on the optical axis from display white at f/3.45, so white gives 0.8 of full scale.
+    responsivity: 6735.437191649012  # electrons per lux·second that a pixel collects: its area × quantum efficiency × photons per lumen of the display white, measured by photon transfer. Optional: without it pixel area × quantumEfficiency × 9·10¹⁵ photons per lumen, 66 600 here.
     lensTransmission: 0.9  # the lens's transmission for the display white. The coatings decide it and the lens data lacks them: about 0.9 for a multi-coated lens.
     transferFunction:  # the response to simulate. Variable: the linear signal after clipping, full scale is 1. Result: the camera output in [0 : 1].
       degrees: [5]
