@@ -26,6 +26,20 @@ namespace deflectometry {
 // with +x right, +y down and +z into the screen, away from the viewer.
 // The origin is at the middle of the screen. This is a right-handed frame (x × y = z).
 class Display : public Device {
+public:
+    // The colour mContent is shown in: the aiming pattern in white, everything measured or calibrated in green, the
+    // channel both use.
+    enum class ContentColor { White, Green };
+
+    // The layout of the aiming pattern, in mm on the screen, see renderAimingPattern().
+    static constexpr double csAimingGridStep    = 50.;  // between the grid lines, which start at the screen centre
+    static constexpr double csAimingLineWidth   = 2.5;  // of the grid lines, the two axes are twice as wide
+    static constexpr double csAimingMarkerSize  = 28.;  // the side of an ArUco marker, its black border included
+    static constexpr double csAimingLabelHeight = 8.;   // of the digits of the cell labels and the ruler
+    static constexpr double csAimingRulerHeight = 40.;  // of the ruler band along the bottom edge
+    // Cells up to this many grid steps from the centre get a marker, so DICT_4X4_1000 has enough ids for them.
+    static constexpr int    csAimingCellRange   = 15;
+
 protected:
     static constexpr char csYamlKeySimulated[]        = "simulated";
     static constexpr char csYamlKeyCoverThickness[]   = "coverThickness";
@@ -66,6 +80,8 @@ protected:
     // What an ideal display shows: the intended relative luminance [0 : 1] of each pixel, CV_64FC1, mHeight rows and mWidth
     // columns.
     cv::Mat       mContent;
+    // The colour mContent is shown in, set by the function that rendered it.
+    ContentColor  mContentColor = ContentColor::Green;
 
 public:
     // aWavelength: see Device.
@@ -80,6 +96,7 @@ public:
     void exportEntries(YAML::Emitter& aEmitter) const override;
 
     cv::Mat const& getContent()        const { return mContent; }
+    ContentColor   getContentColor()   const { return mContentColor; }
     double         getSettleTime()     const { return mSettleTime; }
     double         getWhiteLuminance() const { return mWhiteLuminance; }
 
@@ -87,8 +104,20 @@ public:
 
     // Renders 0.5 + 0.5 cos(2π aFrequency u / size + aPhase) into mContent. The phase changes along x if aWaveAlongX
     // (vertical stripes), else along y. u is the position in pixels from the left (top) edge.
-    // aPhase is in radians. Used for camera calibration and for phase measuring.
+    // aPhase is in radians. Used for camera calibration and for phase measuring. Shown in green.
     virtual void        renderFringes(double const aFrequency, double const aPhase, bool const aWaveAlongX);
+    // Renders the aiming pattern into mContent, black on white, shown in white. It shows where a camera looks, in the
+    // mirror and directly. The sizes are the csAiming* constants, in mm on the screen, so the pattern looks the same
+    // on any display. All lengths are measured from the screen centre, the world origin:
+    // - A grid of csAimingGridStep, the two axes through the centre twice as wide.
+    // - In each whole cell above the ruler, an ArUco marker of DICT_4X4_1000, and under it the cell's top left corner
+    //   as "x,y" in cm. The cell from x = i·csAimingGridStep and y = j·csAimingGridStep has the marker id
+    //   (j + csAimingCellRange)·(2·csAimingCellRange + 1) + i + csAimingCellRange, or none beyond csAimingCellRange.
+    //   In the mirror they appear flipped, so a detector needs the flipped image.
+    // - In the cell right of the centre and above it, a large F instead: its mirror image can't pass for it.
+    // - Along the bottom edge, which the direct calibration view band sees, a ruler: ticks every 10 mm, longer every
+    //   50 and 100 mm, numbered with x in cm every 100 mm.
+    void                renderAimingPattern();
     virtual void        renderCameraCalibrationSpot(double const aWorldX, double const aWorldY, double const aRadius) = 0;
     // TODO consider a rectangular point array pattern.
     virtual void        renderGammaCalibrationPattern() = 0;

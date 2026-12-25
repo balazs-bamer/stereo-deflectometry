@@ -56,6 +56,7 @@ public:
 
     std::string const&                        getPlugin()   const { return mPlugin; }
     std::map<std::string, std::string> const& getSettings() const { return mSettings; }
+    std::string const&                        getId()       const { return mId; }
 
     void exportEntries(YAML::Emitter& aEmitter) const override {
         Camera::exportEntries(aEmitter);

@@ -21,9 +21,17 @@ private:
     Eigen::Isometry3d mForward;
     Eigen::Isometry3d mBackward;
     
+    // The forward transform of the constructor taking a location and a direction. False if aDirection is zero or
+    // vertical.
+    static bool lookAt(Eigen::Vector3d const& aLocation, Eigen::Vector3d const& aDirection, Eigen::Isometry3d& aForward);
+
 public:
     CoordinateTransform() : mForward(Eigen::Isometry3d::Identity()), mBackward(Eigen::Isometry3d::Identity()) {}
     explicit CoordinateTransform(Eigen::Isometry3d const& aForward) : mForward(aForward), mBackward(aForward.inverse()) {}
+    // The camera frame at aLocation looking along aDirection, which needn't be unit length, with no roll: the image's
+    // top toward screen up. Throws std::invalid_argument if aDirection is zero or vertical.
+    CoordinateTransform(Eigen::Vector3d const& aLocation, Eigen::Vector3d const& aDirection);
+    // Reads location and directionVector, as the constructor above takes them.
     CoordinateTransform(YAML::Node const& aNode);
 
     CoordinateTransform(CoordinateTransform&&) = default;

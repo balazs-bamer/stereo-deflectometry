@@ -1,4 +1,4 @@
-// Display::renderFringes into Display::mContent, reading and writing the calibration node with its date,
+// Display::renderFringes and Display::renderAimingPattern into Display::mContent, reading and writing the calibration node with its date,
 // DisplaySimulated reading and writing the simulated node, the cover thickness in both, and DisplayReal rejecting it. Without the calibration code DisplaySimulated requires
 // the calibration node, so the tests of other entries give one.
 
@@ -8,10 +8,12 @@
 
 #include <gtest/gtest.h>
 #include <opencv2/core.hpp>
+#include <opencv2/objdetect/aruco_detector.hpp>
 #include <yaml-cpp/yaml.h>
 
 #include <cmath>
 #include <numbers>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -337,6 +339,58 @@ TEST(Display, RealRejectsSimulated) {
   EXPECT_THROW(deflectometry::DisplayReal(YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8, simulated: " +
                                                      simulated("[0.5, 0.5]") + "}"), csWavelength, noise),
                YAML::RepresentationException);
+}
+
+// The aiming pattern on the blueprint's display, 1920 x 1080 pixels of 0.4845 mm: only black and white, shown white.
+// The 18 x 9 whole cells above the ruler band have their markers, but the F's cell right of the centre and above it,
+// each detected where its id puts it. Fringes rendered after it are shown green.
+TEST(DisplayAimingPattern, MarkersAreWhereTheirIdsPutThem) {
+  using deflectometry::Display;
+  deflectometry::Noise const noise(YAML::Load("seed: 1"));
+  deflectometry::DisplaySimulated display(YAML::Load("{resolution: [1920, 1080], pixelSize: 0.4845, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8" +
+                                                     calibrationEntry() + "}"), csWavelength, noise);
+  display.renderAimingPattern();
+  EXPECT_EQ(display.getContentColor(), Display::ContentColor::White);
+  cv::Mat const& content = display.getContent();
+  ASSERT_EQ(content.type(), CV_64FC1);
+  EXPECT_EQ(cv::countNonZero(content != 0. & content != 1.), 0);
+  cv::Mat gray;
+  content.convertTo(gray, CV_8U, 255.);
+  std::vector<std::vector<cv::Point2f>> corners;
+  std::vector<int>                      ids;
+  cv::aruco::ArucoDetector const detector(cv::aruco::getPredefinedDictionary(cv::aruco::DICT_4X4_1000));
+  detector.detectMarkers(gray, corners, ids);
+  EXPECT_EQ(ids.size(), 18u * 9u - 1u);
+  EXPECT_EQ(std::set<int>(ids.begin(), ids.end()).size(), ids.size());
+  int const    cells  = 2 * Display::csAimingCellRange + 1;
+  double const step   = Display::csAimingGridStep;
+  double const margin = (step - Display::csAimingLineWidth - Display::csAimingMarkerSize - Display::csAimingLabelHeight) / 3.;
+  for(std::size_t k = 0u; k < ids.size(); ++k) {
+    int const i = ids[k] % cells - Display::csAimingCellRange;
+    int const j = ids[k] / cells - Display::csAimingCellRange;
+    EXPECT_TRUE(i >= -9 && i <= 8 && j >= -5 && j <= 3 && !(i == 0 && j == -1)) << "id " << ids[k];
+    double const x = (i + .5) * step;
+    double const y = j * step + .5 * Display::csAimingLineWidth + margin + .5 * Display::csAimingMarkerSize;
+    cv::Point2f centre(0.f, 0.f);
+    for(auto const& corner : corners[k]) {
+      centre += .25f * corner;
+    }
+    // Within 2 pixels: the marker side is rounded to whole pixels per bit.
+    EXPECT_NEAR(centre.x, x / .4845 + 960., 2.) << "id " << ids[k];
+    EXPECT_NEAR(centre.y, y / .4845 + 540., 2.) << "id " << ids[k];
+  }
+  display.renderFringes(1., 0., true);
+  EXPECT_EQ(display.getContentColor(), Display::ContentColor::Green);
+}
+
+// A display too small for a grid cell still gets its ruler, and nothing breaks.
+TEST_F(DisplayFringes, AimingPatternFitsATinyDisplay) {
+  EXPECT_NO_THROW(mDisplay.renderAimingPattern());
+  EXPECT_EQ(mDisplay.getContentColor(), deflectometry::Display::ContentColor::White);
+  cv::Mat const& content = mDisplay.getContent();
+  EXPECT_EQ(content.cols, csWidth);
+  EXPECT_EQ(content.rows, csHeight);
+  EXPECT_EQ(cv::countNonZero(content != 0. & content != 1.), 0);
 }
 
 } // namespace

@@ -72,6 +72,20 @@ public:
     // Runs the measurement and the fit. Reports to aObserver and throws Cancelled when it asks to stop.
     // Blocks until done, so a GUI must call it from a worker thread. Calls from other threads must wait meanwhile.
     void run(Observer& aObserver);
+
+    bool           isSimulation() const { return mSimulation; }
+    Display&       getDisplay()         { return *mDisplay; }
+    Display const& getDisplay()   const { return *mDisplay; }
+    Camera const&  getCamera()    const { return *mCamera; }
+
+    // Simulation: the camera positions as read, the identity if the file has none. A real run has none.
+    CoordinateTransform const& getCameraPosition(uint32_t const aIndex) const { return mCameraPositions.at(aIndex); }
+    // Simulation only, throws std::logic_error otherwise. The positions are written back then, even if the file had
+    // none.
+    void                       setCameraPosition(uint32_t const aIndex, CoordinateTransform const& aPosition);
+    // Simulation only, throws std::logic_error otherwise: what the camera captures from position aIndex. Empty until
+    // the simulated camera can render.
+    cv::Mat                    captureSimulated(uint32_t const aIndex);
 };
 
 } // namespace deflectometry

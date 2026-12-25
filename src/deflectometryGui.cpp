@@ -2,6 +2,8 @@
 // No Python: only the itom libraries (AddInManager, DataObject, common, plot) are used.
 
 #include "Camera.h"
+#include "CameraReal.h"
+#include "CoordinateTransform.h"
 #include "Deflectometry.h"
 #include "Display.h"
 #include "Mirror.h"
@@ -39,9 +41,11 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QImage>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
@@ -49,12 +53,15 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPaintEvent>
+#include <QPainter>
 #include <QPixmap>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QResizeEvent>
 #include <QSaveFile>
+#include <QScreen>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSplitter>
@@ -85,6 +92,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <numbers>
 #include <optional>
 #include <thread>
 #include <type_traits>
@@ -586,6 +594,66 @@ ito::RetVal setValueFromText(const ito::Param& aParameter, const QString& aText,
 }
 
 
+// Opens the grabber plugin aName, its camera init parameter (see getCameraParameter()) set from aCamera, the others at
+// their defaults. It isn't started. On failure aGrabber stays null.
+ito::RetVal openGrabber(ito::AddInManager& aAddInManager, const QString& aName, const QString& aCamera,
+                        ito::AddInDataIO*& aGrabber) {
+    aGrabber = nullptr;
+    int                  index     = -1;
+    QVector<ito::Param>* mandatory = nullptr;
+    QVector<ito::Param>* optional  = nullptr;
+    ito::RetVal          result    = aAddInManager.getInitParams(aName, ito::typeDataIO, &index, mandatory, optional);
+    if (result.containsError() || index < 0) {
+        return result.containsError()
+                   ? result
+                   : ito::RetVal::format(ito::retError, 0, "No plugin %s", aName.toLatin1().constData());
+    }
+    QVector<ito::ParamBase> mandatoryValues(mandatory->cbegin(), mandatory->cend());
+    QVector<ito::ParamBase> optionalValues(optional->cbegin(), optional->cend());
+    const ito::Param* const parameter = getCameraParameter(*mandatory, *optional);
+    if (parameter != nullptr) {
+        ito::ParamBase& value = mandatoryValues.isEmpty() ? optionalValues.first() : mandatoryValues.first();
+        result += setValueFromText(*parameter, aCamera, value);
+    }
+    if (!result.containsError()) {
+        ito::AddInDataIO* grabber = nullptr;
+        result += aAddInManager.initAddIn(index, aName, &grabber, &mandatoryValues, &optionalValues, false, nullptr);
+        if (!result.containsError()) { // else initAddIn has closed it
+            aGrabber = grabber;
+        }
+    }
+    return result;
+}
+
+
+// Sets the camera-specific settings of a configuration, name and value as text, on an opened grabber. Each value is
+// checked against the plugin's parameter of that name.
+ito::RetVal applySettings(ito::AddInDataIO& aGrabber, const std::map<std::string, std::string>& aSettings) {
+    ito::RetVal result;
+    for (const auto& [name, text] : aSettings) {
+        const QSharedPointer<ito::Param> parameter(new ito::Param(name.c_str()));
+        ito::RetVal setting = callPlugin(aGrabber, "getParam", Q_ARG(QSharedPointer<ito::Param>, parameter));
+        if (!setting.containsError()) {
+            const QSharedPointer<ito::ParamBase> value(new ito::ParamBase(*parameter));
+            setting += setValueFromText(*parameter, QString::fromStdString(text), *value);
+            if (!setting.containsError()) {
+                setting += callPlugin(aGrabber, "setParam", Q_ARG(QSharedPointer<ito::ParamBase>, value));
+            }
+        }
+        result += setting;
+    }
+    return result;
+}
+
+
+// The significant bits of the grabber's images, its bpp parameter, or 8 without it.
+int getBits(ito::AddInDataIO& aGrabber) {
+    const QSharedPointer<ito::Param> parameter(new ito::Param("bpp"));
+    const ito::RetVal result = callPlugin(aGrabber, "getParam", Q_ARG(QSharedPointer<ito::Param>, parameter));
+    return !result.containsError() && parameter->getType() == ito::ParamBase::Int ? parameter->getVal<int>() : 8;
+}
+
+
 // The first plane of an image as a QImage to show. uint16 is shown by its aBits significant bits, other number types
 // are stretched from their minimum to their maximum. Null for an empty or complex image.
 QImage toQImage(const ito::DataObject& aImage, int aBits) {
@@ -613,6 +681,31 @@ QImage toQImage(const ito::DataObject& aImage, int aBits) {
     default:
         cv::normalize(plane, gray, 0, 255, cv::NORM_MINMAX, CV_8U);
         break;
+    }
+    return QImage(gray.data, gray.cols, gray.rows, static_cast<qsizetype>(gray.step), QImage::Format_Grayscale8).copy();
+}
+
+
+// A simulated camera image as a QImage to show: 8 bits as they are, 16 bits by their aBits significant bits, floating
+// point as the camera output normed into [0 : 1]. Null for an empty image or another type.
+QImage toQImage(const cv::Mat& aImage, int aBits) {
+    if (aImage.empty() || aImage.channels() != 1) {
+        return QImage();
+    }
+    cv::Mat gray; // 8 bits
+    switch (aImage.depth()) {
+    case CV_8U:
+        gray = aImage;
+        break;
+    case CV_16U:
+        aImage.convertTo(gray, CV_8U, 1.0 / (1 << (std::clamp(aBits, 8, 16) - 8)));
+        break;
+    case CV_32F:
+    case CV_64F:
+        aImage.convertTo(gray, CV_8U, 255.0); // saturates outside [0 : 1]
+        break;
+    default:
+        return QImage();
     }
     return QImage(gray.data, gray.cols, gray.rows, static_cast<qsizetype>(gray.step), QImage::Format_Grayscale8).copy();
 }
@@ -1196,43 +1289,33 @@ private:
             showResult("No plugin active", ito::retOk);
             return;
         }
-        QVector<ito::ParamBase> mandatoryValues(mandatory->cbegin(), mandatory->cend());
-        QVector<ito::ParamBase> optionalValues(optional->cbegin(), optional->cend());
-        ito::RetVal result;
-        const ito::Param* const parameter = getCameraParameter(*mandatory, *optional);
-        if (parameter != nullptr) {
-            ito::ParamBase& value = mandatoryValues.isEmpty() ? optionalValues.first() : mandatoryValues.first();
-            result += setValueFromText(*parameter, mCameraField->text(), value);
-        }
         const QString name = mPluginSelector->currentText();
+        QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+        ito::AddInDataIO* grabber = nullptr;
+        ito::RetVal       result  = openGrabber(mAddInManager, name, mCameraField->text(), grabber);
         if (!result.containsError()) {
-            QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
-            ito::AddInDataIO* grabber = nullptr;
-            result += mAddInManager.initAddIn(index, name, &grabber, &mandatoryValues, &optionalValues, false, nullptr);
-            if (!result.containsError()) { // else initAddIn has closed it
-                // The plugin emits in its own thread, so the parameters come queued.
-                mBits            = 8; // until they come
-                auto connections = std::make_unique<QObject>();
-                connect(grabber, &ito::AddInBase::parametersChanged, connections.get(),
-                        [this](const QMap<QString, ito::Param>& aParameters) { showParameters(aParameters); });
-                QMetaObject::invokeMethod(grabber, "sendParameterRequest", Qt::QueuedConnection);
-                result += callPlugin(*grabber, "startDevice");
-                if (result.containsError()) {
-                    mParameterForm->clear();
-                    mAddInManager.closeAddIn(grabber, nullptr); // a failure here would hide why it didn't start
-                }
-                else {
-                    mGrabber     = grabber;
-                    mConnections = std::move(connections);
-                    mCapture     = std::make_unique<Capture>(
-                        *mGrabber, mContinuous->isChecked(),
-                        [this](const QImage& aImage) { mImageView->setImage(aImage); },
-                        [this](const ito::RetVal& aError) { captureFailed(aError); });
-                    mCapture->setBits(mBits);
-                }
+            // The plugin emits in its own thread, so the parameters come queued.
+            mBits            = 8; // until they come
+            auto connections = std::make_unique<QObject>();
+            connect(grabber, &ito::AddInBase::parametersChanged, connections.get(),
+                    [this](const QMap<QString, ito::Param>& aParameters) { showParameters(aParameters); });
+            QMetaObject::invokeMethod(grabber, "sendParameterRequest", Qt::QueuedConnection);
+            result += callPlugin(*grabber, "startDevice");
+            if (result.containsError()) {
+                mParameterForm->clear();
+                mAddInManager.closeAddIn(grabber, nullptr); // a failure here would hide why it didn't start
             }
-            QApplication::restoreOverrideCursor();
+            else {
+                mGrabber     = grabber;
+                mConnections = std::move(connections);
+                mCapture     = std::make_unique<Capture>(
+                    *mGrabber, mContinuous->isChecked(),
+                    [this](const QImage& aImage) { mImageView->setImage(aImage); },
+                    [this](const ito::RetVal& aError) { captureFailed(aError); });
+                mCapture->setBits(mBits);
+            }
         }
+        QApplication::restoreOverrideCursor();
         updateCaptureControls();
         showResult(QString(result.containsError() ? "%1 not active" : "%1 active").arg(name), result);
     }
@@ -1331,6 +1414,454 @@ private:
     }
 };
 
+
+// The display's content as an image of its pixels: the codes of the content in [0 : 1], 8 bits as the display
+// supports, in grey levels if the content is white, in the green channel if green. The display calibration's
+// pre-compensation isn't applied yet.
+QImage toDisplayImage(const deflectometry::Display& aDisplay) {
+    const cv::Mat& content = aDisplay.getContent();
+    const bool     green   = aDisplay.getContentColor() == deflectometry::Display::ContentColor::Green;
+    QImage         result(content.cols, content.rows, QImage::Format_RGB32);
+    for (int y = 0; y < content.rows; ++y) {
+        const double* const source = content.ptr<double>(y);
+        QRgb* const         target = reinterpret_cast<QRgb*>(result.scanLine(y));
+        for (int x = 0; x < content.cols; ++x) {
+            const int code = std::clamp(static_cast<int>(std::lround(source[x] * 255.0)), 0, 255);
+            target[x]      = green ? qRgb(0, code, 0) : qRgb(code, code, code);
+        }
+    }
+    return result;
+}
+
+
+QSize getDevicePixels(const QScreen& aScreen) {
+    return (QSizeF(aScreen.size()) * aScreen.devicePixelRatio()).toSize();
+}
+
+
+// The screen for the real display window: one other than the main window's, preferably one of aResolution in device
+// pixels. The main window's if there is no other.
+QScreen* chooseDisplayScreen(const QSize& aResolution, const QScreen* aMainScreen) {
+    QScreen* result = nullptr;
+    QScreen* main   = nullptr;
+    for (QScreen* const screen : QGuiApplication::screens()) {
+        if (screen == aMainScreen) {
+            main = screen;
+        }
+        else if (result == nullptr ||
+                 (getDevicePixels(*screen) == aResolution && getDevicePixels(*result) != aResolution)) {
+            result = screen;
+        }
+    }
+    return result != nullptr ? result : main != nullptr ? main : QGuiApplication::primaryScreen();
+}
+
+
+// The display taking part in the optical system, a window that is not modal and doesn't keep the application running.
+// Real: frameless and full screen on a screen other than the main window's, preferably one of the display's
+// resolution, then pixel for pixel. Esc closes it. With a single screen it is an ordinary window, which would otherwise
+// cover the main window. Simulation: an ordinary window showing what the simulated display shows. The content is
+// fitted into the window, keeping its aspect ratio.
+class DisplayWindow final : public QWidget {
+private:
+    bool   mSimulation;
+    QImage mImage;
+
+public:
+    explicit DisplayWindow(bool aSimulation) : mSimulation(aSimulation) {
+        setAttribute(Qt::WA_QuitOnClose, false);
+        setWindowTitle(aSimulation ? "Display, simulated" : "Display");
+        resize(960, 540);
+    }
+
+    DisplayWindow(DisplayWindow&&) = delete;
+    DisplayWindow(const DisplayWindow&) = delete;
+    void operator=(DisplayWindow&&) = delete;
+    void operator=(const DisplayWindow&) = delete;
+
+    bool isSimulation() const { return mSimulation; }
+
+    // Shows the display's content, on top. Returns a warning if the real display can't show it pixel for pixel,
+    // otherwise an empty text. aMainScreen is the main window's.
+    QString showContent(const deflectometry::Display& aDisplay, const QScreen* aMainScreen) {
+        mImage = toDisplayImage(aDisplay);
+        QString warning;
+        if (mSimulation) {
+            show();
+        }
+        else {
+            QScreen* const screen = chooseDisplayScreen(mImage.size(), aMainScreen);
+            const QSize    pixels = getDevicePixels(*screen);
+            if (screen == aMainScreen) {
+                warning = QString("There is no screen besides the main window's, so the display window is an ordinary "
+                                  "window, and the pattern is scaled.");
+                setWindowFlag(Qt::FramelessWindowHint, false);
+                unsetCursor();
+                showNormal();
+            }
+            else {
+                if (pixels != mImage.size()) {
+                    warning = QString("The screen %1 has %2 x %3 pixels, but the display %4 x %5, so the pattern is "
+                                      "scaled.")
+                                  .arg(screen->name())
+                                  .arg(pixels.width())
+                                  .arg(pixels.height())
+                                  .arg(mImage.width())
+                                  .arg(mImage.height());
+                }
+                setWindowFlag(Qt::FramelessWindowHint, true);
+                setCursor(Qt::BlankCursor);
+                setScreen(screen);
+                setGeometry(screen->geometry());
+                showFullScreen();
+            }
+        }
+        raise();
+        update();
+        return warning;
+    }
+
+protected:
+    void paintEvent(QPaintEvent* /*aEvent*/) override {
+        QPainter painter(this);
+        painter.fillRect(rect(), Qt::black);
+        if (mImage.isNull()) {
+            return;
+        }
+        // In device pixels, so a screen of the display's resolution shows it pixel for pixel, even if Qt scales.
+        mImage.setDevicePixelRatio(devicePixelRatioF());
+        const QSizeF original = mImage.deviceIndependentSize();
+        const QSizeF fitted   = original.scaled(QSizeF(size()), Qt::KeepAspectRatio);
+        const QRectF target(QPointF((width() - fitted.width()) / 2.0, (height() - fitted.height()) / 2.0), fitted);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, fitted != original);
+        painter.drawImage(target, mImage);
+    }
+
+    void keyPressEvent(QKeyEvent* aEvent) override {
+        if (aEvent->key() == Qt::Key_Escape && isFullScreen()) {
+            close();
+        }
+        else {
+            QWidget::keyPressEvent(aEvent);
+        }
+    }
+};
+
+
+// Pan and tilt of a viewing direction in world coordinates, in degrees. Pan turns right about the vertical, 0 looks
+// straight at the screen. Tilt looks down from horizontal. The world's y points down, its z into the screen.
+void getPanTilt(const Eigen::Vector3d& aDirection, double& aPan, double& aTilt) {
+    constexpr double cDegrees = 180.0 / std::numbers::pi;
+    aPan  = std::atan2(aDirection.x(), aDirection.z()) * cDegrees;
+    aTilt = std::atan2(aDirection.y(), std::hypot(aDirection.x(), aDirection.z())) * cDegrees;
+}
+
+
+Eigen::Vector3d getDirection(double aPan, double aTilt) {
+    constexpr double cRadians = std::numbers::pi / 180.0;
+    const double     pan      = aPan * cRadians;
+    const double     tilt     = aTilt * cRadians;
+    return Eigen::Vector3d(std::cos(tilt) * std::sin(pan), std::sin(tilt), std::cos(tilt) * std::cos(pan));
+}
+
+
+// Tools/Aim cameras: the camera's image while the display window shows the aiming pattern, to point the camera at each
+// of its two positions. The strip on top chooses the position. Real: the configuration's camera, its plugin opened
+// with its id and settings and started, captures continuously. Closing the dialog closes it. Simulation: the simulated
+// camera renders from the chosen position, whose pan and tilt are on the left. They change the experiment, File/Save
+// keeps them.
+class AimDialog final : public QDialog {
+private:
+    static constexpr double csTiltLimit = 89.9; // the camera frame needs a direction that isn't vertical
+
+    ito::AddInManager&            mAddInManager;
+    deflectometry::Deflectometry& mExperiment;
+    QComboBox*                    mPosition; // the widgets are children of the dialog
+    QLabel*                       mStatus;
+    ImageView*                    mImageView;
+    QDoubleSpinBox*               mPan          = nullptr; // simulation only
+    QDoubleSpinBox*               mTilt         = nullptr;
+    QLabel*                       mLocation     = nullptr;
+    bool                          mPosesChanged = false;
+    ito::AddInDataIO*             mGrabber      = nullptr; // real only: the camera's plugin instance, started
+    std::unique_ptr<Capture>      mCapture;                // from it
+
+public:
+    AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment)
+        : QDialog(aParent)
+        , mAddInManager(aAddInManager)
+        , mExperiment(aExperiment)
+        , mPosition(new QComboBox(this))
+        , mStatus(new QLabel(this))
+        , mImageView(new ImageView(this)) {
+        setWindowTitle("Aim cameras");
+        resize(1200, 800);
+
+        for (uint32_t i = 0; i < deflectometry::gsCameraPositionCount; ++i) {
+            mPosition->addItem(QString::number(i + 1));
+        }
+        mStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // a long message must not widen the strip
+        auto* strip = new QHBoxLayout;
+        strip->addWidget(new QLabel("Camera position", this));
+        strip->addWidget(mPosition);
+        strip->addSpacing(20);
+        strip->addWidget(mStatus, 1);
+
+        auto* controls = new QHBoxLayout;
+        controls->addWidget(new QLabel("Ratio", this));
+        controls->addWidget(mImageView->getRatio());
+        controls->addWidget(mImageView->getSize());
+        controls->addStretch(1);
+        auto* imagePanel  = new QWidget(this);
+        auto* imageLayout = new QVBoxLayout(imagePanel);
+        imageLayout->setContentsMargins(0, 0, 0, 0);
+        imageLayout->addWidget(mImageView, 1);
+        imageLayout->addLayout(controls);
+
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
+        buttons->button(QDialogButtonBox::Close)->setAutoDefault(false); // Enter in a field must not close
+        connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
+        auto* layout = new QVBoxLayout(this);
+        layout->addLayout(strip);
+        if (mExperiment.isSimulation()) {
+            mPan  = makeAngleBox(180.0, "Turns right about the vertical, 0 looks straight at the screen");
+            mTilt = makeAngleBox(csTiltLimit, "Looks down from horizontal");
+            mPan->setWrapping(true);
+            mLocation = new QLabel(this);
+            mLocation->setToolTip("The entrance pupil centre in world coordinates");
+            auto* pose = new QWidget(this);
+            auto* form = new QFormLayout(pose);
+            form->addRow("Pan, degrees", mPan);
+            form->addRow("Tilt, degrees", mTilt);
+            form->addRow("Location, mm", mLocation);
+            auto* region = new QSplitter(Qt::Horizontal, this);
+            region->addWidget(pose);
+            region->addWidget(imagePanel);
+            region->setStretchFactor(1, 1); // the image gets the extra space
+            region->setSizes({300, 900});
+            layout->addWidget(region, 1);
+            connect(mPan, &QDoubleSpinBox::valueChanged, this, [this]() { changeDirection(); });
+            connect(mTilt, &QDoubleSpinBox::valueChanged, this, [this]() { changeDirection(); });
+        }
+        else {
+            layout->addWidget(imagePanel, 1);
+        }
+        layout->addWidget(buttons);
+
+        connect(mPosition, &QComboBox::currentIndexChanged, this, [this]() { choosePosition(); });
+        if (mExperiment.isSimulation()) {
+            choosePosition();
+        }
+        else {
+            activate();
+        }
+    }
+
+    // Without a report, the dialog is going. Normally reject() has closed the plugin instance already.
+    ~AimDialog() override { release(); }
+
+    AimDialog(AimDialog&&) = delete;
+    AimDialog(const AimDialog&) = delete;
+    void operator=(AimDialog&&) = delete;
+    void operator=(const AimDialog&) = delete;
+
+    bool havePosesChanged() const { return mPosesChanged; }
+
+    // The Close button, Esc and the window's close button.
+    void reject() override {
+        deactivate();
+        QDialog::reject();
+    }
+
+private:
+    QDoubleSpinBox* makeAngleBox(double aLimit, const QString& aToolTip) {
+        auto* box = new QDoubleSpinBox(this);
+        box->setDecimals(3);
+        box->setRange(-aLimit, aLimit);
+        box->setSingleStep(0.1);
+        box->setKeyboardTracking(false); // a number being typed is no direction yet
+        box->setToolTip(aToolTip);
+        return box;
+    }
+
+    uint32_t getPosition() const { return static_cast<uint32_t>(std::max(0, mPosition->currentIndex())); }
+
+    void choosePosition() {
+        if (!mExperiment.isSimulation()) {
+            if (mGrabber != nullptr) {
+                showResult(QString("Aim the camera at position %1").arg(getPosition() + 1), ito::retOk);
+            }
+            return;
+        }
+        const deflectometry::CoordinateTransform& position  = mExperiment.getCameraPosition(getPosition());
+        const Eigen::Vector3d                     location  = position.getForwardLocation();
+        double                                    pan       = 0.0;
+        double                                    tilt      = 0.0;
+        getPanTilt(position.getForwardOpticalAxis(), pan, tilt);
+        {
+            const QSignalBlocker panBlocker(mPan);
+            const QSignalBlocker tiltBlocker(mTilt);
+            mPan->setValue(pan);
+            mTilt->setValue(tilt);
+        }
+        mLocation->setText(QString("%1, %2, %3")
+                               .arg(location.x(), 0, 'f', 1)
+                               .arg(location.y(), 0, 'f', 1)
+                               .arg(location.z(), 0, 'f', 1));
+        render();
+    }
+
+    // Simulation: the new pan or tilt of the chosen position, at its location.
+    void changeDirection() {
+        const uint32_t        index    = getPosition();
+        const Eigen::Vector3d location = mExperiment.getCameraPosition(index).getForwardLocation();
+        mExperiment.setCameraPosition(index, deflectometry::CoordinateTransform(
+                                                 location, getDirection(mPan->value(), mTilt->value())));
+        mPosesChanged = true;
+        render();
+    }
+
+    // Simulation: renders the chosen position's image. In the GUI thread for now, a worker thread will do it once the
+    // simulated camera renders.
+    void render() {
+        cv::Mat image;
+        try {
+            image = mExperiment.captureSimulated(getPosition());
+        }
+        catch (const std::exception& exception) {
+            mImageView->clear();
+            const QByteArray message = describeException(exception).toLatin1();
+            showResult("Rendering failed", ito::RetVal(ito::retError, 0, message.constData()));
+            return;
+        }
+        const QImage shown = toQImage(image, static_cast<int>(mExperiment.getCamera().getBitDepth()));
+        if (shown.isNull()) {
+            mImageView->clear();
+            showResult(image.empty() ? "The simulated camera can't render images yet"
+                                     : "This image type can't be shown",
+                       ito::retOk);
+        }
+        else {
+            mImageView->setImage(shown);
+            showResult(QString("Position %1 rendered").arg(getPosition() + 1), ito::retOk);
+        }
+    }
+
+    // Real: opens the camera's plugin with its id, sets its settings and starts it, then captures continuously. A
+    // plugin that can't start is closed again.
+    void activate() {
+        const auto&       camera = dynamic_cast<const deflectometry::CameraReal&>(mExperiment.getCamera());
+        const QString     name   = QString::fromStdString(camera.getPlugin());
+        QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+        ito::AddInDataIO* grabber = nullptr;
+        ito::RetVal       result  = openGrabber(mAddInManager, name, QString::fromStdString(camera.getId()), grabber);
+        if (!result.containsError()) {
+            result += applySettings(*grabber, camera.getSettings());
+            if (!result.containsError()) {
+                result += callPlugin(*grabber, "startDevice");
+            }
+            if (result.containsError()) {
+                mAddInManager.closeAddIn(grabber, nullptr); // a failure here would hide why it didn't start
+            }
+            else {
+                mGrabber = grabber;
+                mCapture = std::make_unique<Capture>(
+                    *mGrabber, true, [this](const QImage& aImage) { mImageView->setImage(aImage); },
+                    [this](const ito::RetVal& aError) { captureFailed(aError); });
+                mCapture->setBits(getBits(*mGrabber));
+            }
+        }
+        QApplication::restoreOverrideCursor();
+        showResult(result.containsError() ? QString("%1 not active").arg(name)
+                                          : QString("%1 active, aim the camera at position %2")
+                                                .arg(name)
+                                                .arg(getPosition() + 1),
+                   result);
+    }
+
+    // Stops the capture, then stops and closes the plugin instance.
+    void deactivate() {
+        if (mGrabber == nullptr) {
+            return;
+        }
+        const QString     name   = mGrabber->getBasePlugin()->objectName();
+        const ito::RetVal result = release();
+        if (result.containsError()) {
+            showResult(QString("Closing %1 failed").arg(name), result);
+        }
+    }
+
+    // deactivate() without a report.
+    ito::RetVal release() {
+        if (mGrabber == nullptr) {
+            return ito::retOk;
+        }
+        QApplication::setOverrideCursor(QCursor(Qt::WaitCursor));
+        mCapture.reset(); // waits for an image being acquired
+        ito::RetVal result = callPlugin(*mGrabber, "stopDevice");
+        result += mAddInManager.closeAddIn(mGrabber, nullptr);
+        QApplication::restoreOverrideCursor();
+        mGrabber = nullptr; // after a failure itom keeps it, in an undefined state
+        mImageView->clear();
+        return result;
+    }
+
+    // The capture has stopped already. The report comes after the capture has handed over the error.
+    void captureFailed(const ito::RetVal& aError) {
+        QMetaObject::invokeMethod(this, [this, aError]() { showResult("Capture failed", aError); },
+                                  Qt::QueuedConnection);
+    }
+
+    // Shows the state and a warning in the strip, an error also in a message box.
+    void showResult(const QString& aState, const ito::RetVal& aResult) {
+        QString text = aState;
+        if (aResult.containsWarningOrError() && aResult.hasErrorMessage()) {
+            text += QString(": %1").arg(QString::fromLatin1(aResult.errorMessage()));
+        }
+        mStatus->setText(text);
+        mStatus->setToolTip(text);
+        if (aResult.containsError()) {
+            QMessageBox box(QMessageBox::Critical, windowTitle(), text, QMessageBox::Ok, this);
+            box.setTextFormat(Qt::PlainText);
+            box.exec();
+        }
+    }
+};
+
+
+// Tools/Aim cameras: the display renders the aiming pattern and its window shows it, then the modal dialog shows the
+// camera. The display window stays open.
+void aimCameras(QMainWindow& aWindow, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment,
+                std::unique_ptr<DisplayWindow>& aDisplayWindow) {
+    deflectometry::Display& display = aExperiment.getDisplay();
+    try {
+        display.renderAimingPattern();
+    }
+    catch (const std::exception& exception) {
+        QMessageBox box(QMessageBox::Critical, "Aim cameras",
+                        QString("Could not render the aiming pattern\n\n%1").arg(describeException(exception)),
+                        QMessageBox::Ok, &aWindow);
+        box.setTextFormat(Qt::PlainText);
+        box.exec();
+        return;
+    }
+    if (aDisplayWindow == nullptr || aDisplayWindow->isSimulation() != aExperiment.isSimulation()) {
+        aDisplayWindow = std::make_unique<DisplayWindow>(aExperiment.isSimulation());
+    }
+    const QString warning = aDisplayWindow->showContent(display, aWindow.screen());
+    if (!warning.isEmpty()) {
+        QMessageBox box(QMessageBox::Warning, "Aim cameras", warning, QMessageBox::Ok, &aWindow);
+        box.exec();
+    }
+    AimDialog dialog(&aWindow, aAddInManager, aExperiment);
+    dialog.setWindowModality(Qt::WindowModal); // the display window stays usable
+    dialog.exec();
+    if (dialog.havePosesChanged()) {
+        aWindow.statusBar()->showMessage("Camera positions changed, File/Save keeps them");
+    }
+}
+
 } // namespace
 
 
@@ -1366,6 +1897,8 @@ int main(int aArgc, char* aArgv[]) {
 
     // Created by File/Open.
     std::unique_ptr<deflectometry::Deflectometry> experiment;
+    // The display taking part in the optical system, created by Tools/Aim cameras.
+    std::unique_ptr<DisplayWindow> displayWindow;
 
     // Main menu. View is still empty.
     QMenu* fileMenu = window.menuBar()->addMenu("&File");
@@ -1382,19 +1915,29 @@ int main(int aArgc, char* aArgv[]) {
     startAction->setShortcut(Qt::Key_F5);
     QAction* cancelAction = runMenu->addAction("&Cancel");
     cancelAction->setShortcut(Qt::SHIFT | Qt::Key_F5);
+    QMenu* toolsMenu = window.menuBar()->addMenu("&Tools");
+    QAction* tryVideoAction = toolsMenu->addAction("Try &video...");
+    QAction* aimAction = toolsMenu->addAction("&Aim cameras...");
 
-    // Save and Start need an experiment, from File/Open. The GUI thread must not touch the experiment while it runs.
-    const auto updateActions = [&experiment, openAction, saveAction, startAction, cancelAction](bool aRunning) {
+    // Save, Start and Aim cameras need an experiment, from File/Open. The GUI thread must not touch the experiment
+    // while it runs.
+    const auto updateActions = [&experiment, openAction, saveAction, startAction, cancelAction,
+                                aimAction](bool aRunning) {
         openAction->setEnabled(!aRunning);
         saveAction->setEnabled(experiment != nullptr && !aRunning);
         startAction->setEnabled(experiment != nullptr && !aRunning);
         cancelAction->setEnabled(aRunning);
+        aimAction->setEnabled(experiment != nullptr && !aRunning);
     };
     updateActions(false);
     Runner runner(window, *cancelAction, updateActions);
 
-    QObject::connect(openAction, &QAction::triggered, &window, [&window, &experiment, updateActions]() {
+    QObject::connect(openAction, &QAction::triggered, &window, [&window, &experiment, &displayWindow, updateActions]() {
+        const deflectometry::Deflectometry* const previous = experiment.get();
         openConfiguration(window, experiment);
+        if (experiment.get() != previous) {
+            displayWindow.reset(); // it shows the previous experiment's display
+        }
         updateActions(false);
     });
     QObject::connect(saveAction, &QAction::triggered, &window, [&window, &experiment]() {
@@ -1408,11 +1951,14 @@ int main(int aArgc, char* aArgv[]) {
         }
     });
     QObject::connect(cancelAction, &QAction::triggered, &window, [&runner]() { runner.cancel(); });
-    QMenu* toolsMenu = window.menuBar()->addMenu("&Tools");
-    QAction* tryVideoAction = toolsMenu->addAction("Try &video...");
     QObject::connect(tryVideoAction, &QAction::triggered, &window, [&window, addInManager]() {
         TryVideoDialog dialog(&window, *addInManager);
         dialog.exec();
+    });
+    QObject::connect(aimAction, &QAction::triggered, &window, [&window, &experiment, &displayWindow, addInManager]() {
+        if (experiment) {
+            aimCameras(window, *addInManager, *experiment, displayWindow);
+        }
     });
     window.menuBar()->addMenu("&View");
     QMenu* helpMenu = window.menuBar()->addMenu("&Help");
@@ -1425,10 +1971,11 @@ int main(int aArgc, char* aArgv[]) {
     window.show();
     const int result = application.exec();
 
-    // A run still going is cancelled and waited for. The experiment goes next, it may use itom plugins. Then figures
-    // showing live images release their cameras, then the plugin instances (and their dock widgets) are closed, all
-    // before the main window is destroyed.
+    // A run still going is cancelled and waited for. The display window and the experiment go next, the latter may use
+    // itom plugins. Then figures showing live images release their cameras, then the plugin instances (and their dock
+    // widgets) are closed, all before the main window is destroyed.
     runner.stop();
+    displayWindow.reset();
     experiment.reset();
     graphApi.closeAllFigures();
     ito::AddInManager::closeInstance();

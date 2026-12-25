@@ -251,6 +251,25 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::EndMap;
 }
 
+void Deflectometry::setCameraPosition(uint32_t const aIndex, CoordinateTransform const& aPosition) {
+    if(!mSimulation) {
+        throw std::logic_error("Deflectometry: camera positions exist only in simulation");
+    }
+    else {} // nothing to do
+    mCameraPositions.at(aIndex) = aPosition;
+    mMirrorFit->setCameraPositions(mCameraPositions);
+    mHasCameraPositions = true;
+}
+
+cv::Mat Deflectometry::captureSimulated(uint32_t const aIndex) {
+    if(!mSimulation) {
+        throw std::logic_error("Deflectometry: only the simulated camera renders");
+    }
+    else {} // nothing to do
+    mCamera->setTransform2world(mCameraPositions.at(aIndex));
+    return mCamera->capture();
+}
+
 void Deflectometry::run(Observer& aObserver) {
     // The shares of the steps are guesses until the steps are implemented and timed.
     ProgressScope const whole(aObserver);

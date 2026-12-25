@@ -21,7 +21,9 @@ endif()
 
 # itom gets the same Qt and OpenCV, so its libraries and plugins are ABI compatible with ours.
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets UiPlugin) # UiPlugin: interface of the plot plugins
-find_package(OpenCV REQUIRED COMPONENTS core)
+# imgproc and objdetect draw the display's aiming pattern, its text and ArUco markers. The marker API of
+# objdetect needs OpenCV 4.7.
+find_package(OpenCV 4.7 REQUIRED COMPONENTS core imgproc objdetect)
 
 # Eigen 5, header-only. EIGEN5_ROOT is an install prefix or an unpacked source tree, both work.
 # If it is empty, the default locations and CMAKE_PREFIX_PATH are searched.
