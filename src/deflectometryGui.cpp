@@ -51,7 +51,7 @@ static_assert(std::is_abstract_v<deflectometry::PhaseMeasure>);
 
 int main(int aArgc, char* aArgv[]) {
     initLog("deflectometryGui.log");
-    Log::i<Log::info>(lt::sys) << "deflectometryCli";
+    Log::i(lt::sysI) << "deflectometryCli";
 
     using namespace deflectometry::gui;
 

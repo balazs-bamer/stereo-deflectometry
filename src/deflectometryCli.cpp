@@ -91,7 +91,7 @@ void writeResult(deflectometry::Deflectometry const& aExperiment, std::filesyste
 
 int main(int aArgc, char* aArgv[]) {
     initLog("deflectometryCli.log");
-    Log::i<Log::info>(lt::sys) << "deflectometryCli";
+    Log::i(lt::sysI) << "deflectometryCli";
 
     int result = csExitOk;
     if(aArgc < 2 || aArgc > 3) {
