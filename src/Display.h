@@ -27,10 +27,6 @@ namespace deflectometry {
 // The origin is at the middle of the screen. This is a right-handed frame (x × y = z).
 class Display : public Device {
 public:
-    // The colour mContent is shown in: the aiming pattern in white, everything measured or calibrated in green, the
-    // channel both use.
-    enum class ContentColor { White, Green };
-
     // The layout of the aiming pattern, in mm on the screen, see renderAimingPattern().
     static constexpr double csAimingGridStep    = 50.;  // between the grid lines, which start at the screen centre
     static constexpr double csAimingLineWidth   = 2.5;  // of the grid lines, the two axes are twice as wide

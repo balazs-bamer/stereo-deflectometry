@@ -2,12 +2,13 @@
 // it again to a tmp2 file, as the application's load and save do. The tmp file must hold the same data as the
 // original, compared as YAML nodes, so comments, map order and formatting don't count. The two written files must be
 // identical. Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if a check
-// fails. Separate tests check that Deflectometry rejects a missing or wrong wavelength, a missing or wrong real camera
-// plugin or settings, a missing or wrong real display monitor, a calibration node without its date, and a missing or
-// wrong display whiteLuminance, camera quantumEfficiency, responsivity or lensTransmission, and that it writes the
-// camera settings and the display monitor back as read. Others check the simulated camera's light, with the
-// responsivity derived and given, and that a signal clipping at display white or fringes too faint for the camera's
-// range are rejected.
+// fails. A file whose name starts with "fail" holds a mistake on purpose, so reading it must be rejected with a
+// YAML::RepresentationException, and nothing is written then. Separate tests check that Deflectometry rejects a
+// missing or wrong wavelength, a missing or wrong real camera plugin or settings, a missing or wrong real display
+// monitor, a calibration node without its date, and a missing or wrong display whiteLuminance, camera
+// quantumEfficiency, responsivity or lensTransmission, and that it writes the camera settings and the display monitor
+// back as read. Others check the simulated camera's light, with the responsivity derived and given, and that a signal
+// clipping at display white or fringes too faint for the camera's range are rejected.
 
 #include "Deflectometry.h"
 #include "mathUtil.h"
@@ -170,6 +171,11 @@ std::string needsCalibration(fs::path const& aPath) {
 #endif
 }
 
+// A test file holding a mistake on purpose, which Deflectometry must reject.
+bool mustFail(fs::path const& aPath) {
+  return aPath.stem().string().starts_with("fail");
+}
+
 class YamlReadWrite : public ::testing::TestWithParam<fs::path> {};
 
 TEST_P(YamlReadWrite, RoundTrip) {
@@ -184,6 +190,11 @@ TEST_P(YamlReadWrite, RoundTrip) {
   fs::path const tmp  = directory / (original.stem().string() + ".tmp.yaml");
   fs::path const tmp2 = directory / (original.stem().string() + ".tmp2.yaml");
 
+  if(mustFail(original)) {
+    EXPECT_THROW(readWrite(original, tmp), YAML::RepresentationException) << "reading " << original;
+    return;
+  }
+  else {} // nothing to do
   ASSERT_NO_THROW(readWrite(original, tmp)) << "reading " << original;
   ASSERT_NO_THROW(readWrite(tmp, tmp2)) << "reading " << tmp;
   std::vector<std::string> differences;

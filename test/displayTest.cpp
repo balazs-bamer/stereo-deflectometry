@@ -354,7 +354,7 @@ TEST(DisplayAimingPattern, MarkersAreWhereTheirIdsPutThem) {
   deflectometry::DisplaySimulated display(YAML::Load("{resolution: [1920, 1080], pixelSize: 0.4845, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8" +
                                                      calibrationEntry() + "}"), csWavelength, noise);
   display.renderAimingPattern();
-  EXPECT_EQ(display.getContentColor(), Display::ContentColor::White);
+  EXPECT_EQ(display.getContentColor(), ContentColor::White);
   cv::Mat const& content = display.getContent();
   ASSERT_EQ(content.type(), CV_64FC1);
   EXPECT_EQ(cv::countNonZero(content != 0. & content != 1.), 0);
@@ -384,13 +384,13 @@ TEST(DisplayAimingPattern, MarkersAreWhereTheirIdsPutThem) {
     EXPECT_NEAR(centre.y, y / .4845 + 540., 2.) << "id " << ids[k];
   }
   display.renderFringes(1., 0., true);
-  EXPECT_EQ(display.getContentColor(), Display::ContentColor::Green);
+  EXPECT_EQ(display.getContentColor(), ContentColor::Green);
 }
 
 // A display too small for a grid cell still gets its ruler, and nothing breaks.
 TEST_F(DisplayFringes, AimingPatternFitsATinyDisplay) {
   EXPECT_NO_THROW(mDisplay.renderAimingPattern());
-  EXPECT_EQ(mDisplay.getContentColor(), deflectometry::Display::ContentColor::White);
+  EXPECT_EQ(mDisplay.getContentColor(), deflectometry::ContentColor::White);
   cv::Mat const& content = mDisplay.getContent();
   EXPECT_EQ(content.cols, csWidth);
   EXPECT_EQ(content.rows, csHeight);
