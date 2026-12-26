@@ -16,7 +16,7 @@ YAML::Node requireKey(YAML::Node const& aMap, char const * const aKey);
 
 inline std::string getFilename(std::source_location const& aLocation) {
     std::filesystem::path path(aLocation.file_name());
-    return std::string('(') + path.filename() + ')';
+    return '(' + path.filename().string() + ')';
 }
 
 template<typename tNum>

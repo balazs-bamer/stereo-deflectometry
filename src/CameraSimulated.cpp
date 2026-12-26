@@ -20,21 +20,15 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, double const aWaveleng
     auto const nodeSimulated        = YAML::requireKey(aNode, csYamlKeySimulated);
     mResponsivityGiven = nodeSimulated.contains(csYamlKeyResponsivity);
     if(mResponsivityGiven) {
-        auto const nodeResponsivity = nodeSimulated[csYamlKeyResponsivity];
-        mResponsivity = nodeResponsivity.as<double>();
-        if(!(std::isfinite(mResponsivity) && mResponsivity > 0.)) {
-            throw YAML::RepresentationException(nodeResponsivity.Mark(), "Camera: responsivity must be positive");
-        }
-        else {} // nothing to do
+        mResponsivity = YAML::readPositive<double>(nodeSimulated, csYamlKeyResponsivity);
     }
     else {
         double const pixelSide = mPixelSize * 1e-3;  // m, because lux is lumen per m²
         mResponsivity = pixelSide * pixelSide * mQuantumEfficiency * csPhotonsPerLumen;
     }
-    auto const nodeLensTransmission = YAML::requireKey(nodeSimulated, csYamlKeyLensTransmission);
-    mLensTransmission = nodeLensTransmission.as<double>();
-    if(!(mLensTransmission > 0. && mLensTransmission <= 1.)) {
-        throw YAML::RepresentationException(nodeLensTransmission.Mark(), "Camera: lensTransmission must be in (0 : 1]");
+    mLensTransmission = YAML::readPositive<double>(nodeSimulated, csYamlKeyLensTransmission);
+    if(mLensTransmission > 1.0) {
+        throw YAML::RepresentationException(nodeSimulated[csYamlKeyLensTransmission].Mark(), "Camera: lensTransmission must be in (0 : 1]");
     }
     else {} // nothing to do
     auto const nodeTransferFunction = YAML::requireKey(nodeSimulated, csYamlKeyTransferFunction);
@@ -51,11 +45,8 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, double const aWaveleng
             throw YAML::RepresentationException(nodeLens.Mark(), "Camera: lens needs an openFstop");
         }
         else {} // nothing to do
-        mOpenFstop = nodeOpenFstop.as<double>();
-        if(!(std::isfinite(mOpenFstop) && mOpenFstop > 0.)) {
-            throw YAML::RepresentationException(nodeOpenFstop.Mark(), "Camera: openFstop must be positive");
-        }
-        else if(mFstop < mOpenFstop) {
+        mOpenFstop = YAML::readPositive<double>(nodeSimulated, csYamlKeyOpenFstop);
+        if(mFstop < mOpenFstop) {
             throw YAML::RepresentationException(nodeOpenFstop.Mark(), "Camera: fStop can't open the lens beyond openFstop");
         }
         else {} // nothing to do
@@ -101,25 +92,6 @@ std::vector<CameraSimulated::LensElement> CameraSimulated::readLens(YAML::Node c
         throw YAML::RepresentationException(aNodeLens.Mark(), "Camera: lens must be a non-empty sequence");
     }
     else {} // nothing to do
-    auto readRadius = [](YAML::Node const& aNode) {
-        YAML::Node const nodeRadius = YAML::requireKey(aNode, csYamlKeyRadius);
-        double const     result     = nodeRadius.as<double>();
-        if(!(result > 0.) || !std::isfinite(result)) {
-            throw YAML::RepresentationException(nodeRadius.Mark(), "Camera: lens radius must be positive");
-        }
-        else {} // nothing to do
-        return result;
-    };
-    auto readThickness = [](YAML::Node const& aNode) {
-        YAML::Node const nodeThickness = YAML::requireKey(aNode, csYamlKeyThickness);
-        double const     result        = nodeThickness.as<double>();
-        if(!(result >= 0.) || !std::isfinite(result)) {
-            throw YAML::RepresentationException(nodeThickness.Mark(), "Camera: lens thickness must not be negative");
-        }
-        else {} // nothing to do
-        return result;
-    };
-
     std::vector<LensElement> result;
     bool                     hasStop = false;
     for(auto const& nodeElement : aNodeLens) {
@@ -131,19 +103,18 @@ std::vector<CameraSimulated::LensElement> CameraSimulated::readLens(YAML::Node c
             YAML::Node const nodeStop = nodeElement[csYamlKeyStop];
             LensElement      element;
             element.mStop       = true;
-            element.mOpenRadius = readRadius(nodeStop);
+            element.mOpenRadius = YAML::readPositive<double>(nodeStop, csYamlKeyRadius);
             element.mRadius     = element.mOpenRadius * aStopScale;
-            element.mThickness  = readThickness(nodeStop);
+            element.mThickness  = YAML::readNonNegative<double>(nodeStop, csYamlKeyThickness);
             result.push_back(element);
             hasStop = true;
         }
         else {
             LensElement      element;
-            element.mRadius          = readRadius(nodeElement);
-            YAML::Node const nodeRoc = YAML::requireKey(nodeElement, csYamlKeyRoc);
-            element.mRoc             = nodeRoc.as<double>();
-            if(!std::isfinite(element.mRoc) || (element.mRoc != 0. && std::abs(element.mRoc) < element.mRadius)) {
-                throw YAML::RepresentationException(nodeRoc.Mark(), "Camera: lens roc must be 0 or at least the radius");
+            element.mRadius = YAML::readPositive<double>(nodeElement, csYamlKeyRadius);
+            element.mRoc    = YAML::readFinite<double>(nodeElement, csYamlKeyRoc);
+            if(element.mRoc != 0. && std::abs(element.mRoc) < element.mRadius) {
+                throw YAML::RepresentationException(nodeElement[csYamlKeyRoc].Mark(), "Camera: lens roc must be 0 or at least the radius");
             }
             else {} // nothing to do
             if(nodeElement.contains(csYamlKeyMaterial)) {
@@ -153,23 +124,18 @@ std::vector<CameraSimulated::LensElement> CameraSimulated::readLens(YAML::Node c
                     throw YAML::RepresentationException(nodeType.Mark(), "Camera: lens material type must be AbbeVd");
                 }
                 else {} // nothing to do
-                YAML::Node const nodeNd = YAML::requireKey(nodeMaterial, csYamlKeyNd);
-                YAML::Node const nodeVd = YAML::requireKey(nodeMaterial, csYamlKeyVd);
-                double const     nd     = nodeNd.as<double>();
-                double const     vd     = nodeVd.as<double>();
-                if(!(nd >= 1.) || !std::isfinite(nd)) {
-                    throw YAML::RepresentationException(nodeNd.Mark(), "Camera: lens material n_d must be at least 1");
-                }
-                else if(!(vd > 0.) || !std::isfinite(vd)) {
-                    throw YAML::RepresentationException(nodeVd.Mark(), "Camera: lens material V_d must be positive");
+                double const nd = YAML::readFinite<double>(nodeMaterial, csYamlKeyNd);
+                if(nd < 1.) {
+                    throw YAML::RepresentationException(nodeMaterial[csYamlKeyNd].Mark(), "Camera: lens material n_d must be at least 1");
                 }
                 else {} // nothing to do
+                double const vd = YAML::readPositive<double>(nodeMaterial, csYamlKeyVd);
                 element.mHasMaterial = true;
                 element.mNd          = nd;
                 element.mVd          = vd;
             }
             else {} // nothing to do
-            element.mThickness = readThickness(nodeElement);
+            element.mThickness = YAML::readNonNegative<double>(nodeElement, csYamlKeyThickness);
             result.push_back(element);
         }
     }

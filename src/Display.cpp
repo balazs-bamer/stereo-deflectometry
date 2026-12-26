@@ -28,12 +28,7 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
     else {} // nothing to do
     mContrast   = YAML::readNonNegative<double>(aNode, csYamlKeyContrast);
     mBrightness = YAML::readNonNegative<double>(aNode, csYamlKeyBrightness);
-    auto const nodeWhiteLuminance = YAML::requireKey(aNode, csYamlKeyWhiteLuminance);
-    mWhiteLuminance = nodeWhiteLuminance.as<double>();
-    if(!(std::isfinite(mWhiteLuminance) && mWhiteLuminance > 0.)) {
-        throw YAML::RepresentationException(nodeWhiteLuminance.Mark(), "Display: whiteLuminance must be positive");
-    }
-    else {} // nothing to do
+    mWhiteLuminance = YAML::readPositive<double>(aNode, csYamlKeyWhiteLuminance);
     mSettleTime = YAML::readNonNegative<double>(aNode, csYamlKeySettleTime);
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {

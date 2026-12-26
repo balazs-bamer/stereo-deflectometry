@@ -92,11 +92,7 @@ std::vector<std::array<index_t, 5>> getRefinedBoxes(gismo::gsTHBSplineBasis<2, r
 } // namespace
 
 MirrorThbs::MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aDisplay) : Mirror(aNoise, aDisplay) {
-    auto const nodeRadius = YAML::requireKey(aNode, csYamlKeyRadius);
-    mRadius = nodeRadius.as<double>();
-    if(mRadius <= 0.0 || !std::isfinite(mRadius)) {
-        throw YAML::RepresentationException(nodeRadius.Mark(), "MirrorThbs: fit radius must be positive");
-    }
+    mRadius = YAML::readPositive<double>(aNode, csYamlKeyRadius);
     auto const nodeSpline    = aNode[csYamlKeySpline];
     if(nodeSpline) {
         auto const nodeValidRadius  = YAML::requireKey(nodeSpline, csYamlKeyValidRadius);

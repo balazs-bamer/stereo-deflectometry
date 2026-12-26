@@ -17,10 +17,9 @@ DisplaySimulated::DisplaySimulated(YAML::Node const& aNode, double const aWavele
         YAML::Node const nodeSimulated = aNode[Display::csYamlKeySimulated];
         Display::readModel(nodeSimulated, mSimulatedCoverThickness, mSimulatedSurfaceDeviation,
                            mSimulatedTransferFunction, mSimulatedLuminanceFalloff);
-        auto const nodeBlackLevel = YAML::requireKey(nodeSimulated, csYamlKeyBlackLevel);
-        mBlackLevel = nodeBlackLevel.as<double>();
-        if(!(mBlackLevel >= 0. && mBlackLevel < 1.)) {
-            throw YAML::RepresentationException(nodeBlackLevel.Mark(), "Display: blackLevel must be in [0 : 1)");
+        mBlackLevel = YAML::readPositive<double>(nodeSimulated, csYamlKeyBlackLevel);
+        if(mBlackLevel >= 1.) {
+            throw YAML::RepresentationException(nodeSimulated[csYamlKeyBlackLevel].Mark(), "Display: blackLevel must be in [0 : 1)");
         }
         else {} // nothing to do
     }

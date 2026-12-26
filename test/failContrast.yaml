@@ -1,0 +1,118 @@
+# Ideal stereo deflectometry test setup. Real measurement, phaseMeasure 3, THB spline reference mirror. Every
+# calibration is ideal and the noise is off.
+# Lengths are in mm, in the world frame of Display.h: origin at the middle of the screen, +x right, +y down, +z into
+# the screen. The screen stands in the plane z = 0. The mirror lies 550 mm in front of it, 275 mm above its bottom
+# edge. The two cameras look down at the mirror from further in front, and see the bottom of the screen directly in
+# the top of their images. The reflections of the mirror cover 13.6 % of the screen for each camera.
+simulation: false
+wavelength: 0.00055  # 550 nm: the effective wavelength, the display white weighted by the camera's sensitivity
+noise:
+  seed: 0  # off
+phaseMeasure:
+  type: 3
+camera:
+  plugin: OpenCVGrabber  # the itom grabber plugin of the camera
+  settings: {}  # camera-specific settings that the other keys don't cover, name: value, both strings
+  id: 0  # /dev/video0
+  resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
+  pixelSize: 0.0029
+  bitDepth: 12
+  directCalibrationViewBand: 0.3  # the mirror starts at 33.1 % of the image height, the screen's bottom edge is at 12.5-26.9 %
+  fStop: 8  # the f-stop of the calibration and the experiment.
+  exposure: 0.25  # exposure time in seconds, here 15 display refresh periods at 60 Hz. Only simulation uses it, for real only documentation.
+  gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
+  fullWell: 39750  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
+  quantumEfficiency: 0.88  # electrons per photon at the effective wavelength, from the sensor's QE curve: the IMX585 mono's at 550 nm, between its 91.2 % at 500 nm and 80.9 % at 656 nm. Only simulation uses it, for the responsivity if that is missing, for real only documentation.
+  calibration:  # ideal: linear, no vignetting, no distortion, flat field of focus, no blur
+    date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second
+    transferFunction:  # variable: the camera output normed into [0 : 1]. Result: the linear signal, full scale is 1.
+      degrees: [1]
+      xMins: [0]
+      spanOriginals: [1]
+      coefficients: [0.5, 0.5]
+      rrmsError: 0
+    # Variables of the polynomials below: x right and y down in the image, in mm on the sensor from the image centre.
+    vignetting:  # 1: nothing is vignetted.
+      outer:
+        degrees: [0, 0]
+        xMins: [-4.2228, -3.5328]
+        spanOriginals: [8.4456, 7.0656]
+        coefficients: [1]
+        rrmsError: 0
+      inner:
+        degrees: [0, 0]
+        xMins: [-4.2228, -3.5328]
+        spanOriginals: [8.4456, 7.0656]
+        coefficients: [1]
+        rrmsError: 0
+    entrancePupilX:  # every ray through the entrance pupil centre
+      degrees: [0, 0]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [0]
+      rrmsError: 0
+    entrancePupilY:
+      degrees: [0, 0]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [0]
+      rrmsError: 0
+    conjugatePointX:  # the sensor point magnified by 1 / 0.050884, without distortion
+      degrees: [1, 0]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [0, 82.989572614]
+      rrmsError: 0
+    conjugatePointY:
+      degrees: [0, 1]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [0, 69.429184932]
+      rrmsError: 0
+    conjugatePointZ:  # along the optical axis from the entrance pupil: focused on the mirror, the pupil-mirror distance 513.9
+      degrees: [0, 0]
+      xMins: [-4.2228, -3.5328]
+      spanOriginals: [8.4456, 7.0656]
+      coefficients: [513.9]
+      rrmsError: 0
+    spread:  # blur in the middle and at the long edge of the image
+      middle:   0
+      longEdge: 0
+mirrorPosition:  # the vertex, 550 mm in front of the screen
+  location: [0, -15.2, -550]
+  directionVector: [0, -0.9524058348885578, 0.30483294715340276]  # the normal at the vertex: facing up, tilted 17.7 degrees toward the screen
+mirror:
+  fit:
+    radius: 80
+display:
+  resolution: [1920, 1080]
+  pixelSize: 0.4845
+  bitDepth: 8
+  contrast: -50  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x12). The calibration is valid only with it. Only documentation.
+  brightness: 100  # the monitor's menu setting, in its own arbitrary scale (DDC/CI VCP 0x10). The calibration is valid only with it. Only documentation.
+  whiteLuminance: 400  # cd/m² of full white at the contrast and brightness above. A typical LCD TV value until measured or taken from the datasheet. With the camera's lensTransmission, fStop and responsivity it gives π/4 · whiteLuminance · lensTransmission / fStop² lux on the sensor. Simulation uses it, for real only documentation.
+  settleTime: 0.1  # seconds from changing the displayed image to the start of the capture: the buffer swap, the monitor's input lag and the liquid crystal's response. A starting value until measured. Only the real display waits, in simulation only documentation.
+  monitor:  # the monitor showing the patterns, as the windowing system reports it
+    model: Philips FTV  # the model name from the monitor's EDID, as Qt's QScreen::model() gives it
+    connector: DP-5  # optional, to tell identical monitors apart: the connector it is plugged into. Its name depends on the graphics driver, here NVIDIA's X11 driver.
+  calibration:  # yet not calibrated: flat, linear, uniform
+    date: 2026-12-05T18:49:57+01:00  # when the calibration was made, ISO 8601 with the UTC offset, to the second
+    coverThickness: 0  # mm of glass over the emitting layer, refractive index 1.5. 0: none.
+    surfaceDeviation:  # variables: world x and y on the screen. 0: flat.
+      degrees: [0, 0]
+      xMins: [-461.694444, -259.597866]
+      spanOriginals: [923.388887, 519.195732]
+      coefficients: [0]
+      rrmsError: 0
+    transferFunction:
+      degrees: [1]
+      xMins: [0]
+      spanOriginals: [1]
+      coefficients: [0.5, 0.5]
+      rrmsError: 0
+    luminanceFalloff:  # variable: viewing angle from the screen normal, in degrees. 1: no falloff.
+      degrees: [0]
+      xMins: [0]
+      spanOriginals: [90]
+      coefficients: [1]
+      rrmsError: 0

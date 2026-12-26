@@ -29,10 +29,9 @@ namespace deflectometry {
 // TODO for camera and display construction, distinguish between calibration and real run.
 Deflectometry::Deflectometry(YAML::Node const& aNode) {
     mSimulation = YAML::requireKey(aNode, csYamlKeySimulation).as<bool>();
-    auto const nodeWavelength = YAML::requireKey(aNode, csYamlKeyWavelength);
-    mWavelength = nodeWavelength.as<double>();
-    if(!std::isfinite(mWavelength) || !(mWavelength > csColorLimitBlue && mWavelength < csColorLimitRed)) {
-        throw YAML::RepresentationException(nodeWavelength.Mark(), "Wavelength must be in visible range.");
+    mWavelength = YAML::readFinite<double>(aNode, csYamlKeyWavelength);
+    if(!(mWavelength > csColorLimitBlue && mWavelength < csColorLimitRed)) {
+        throw YAML::RepresentationException(aNode[csYamlKeyWavelength].Mark(), "Wavelength must be in visible range.");
     }
     else {} // nothing to do
 

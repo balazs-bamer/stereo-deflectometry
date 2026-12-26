@@ -16,7 +16,7 @@ private:
 public:
     // explicit, because the devices keep a reference to it: an implicit conversion from a YAML node would bind
     // that reference to a temporary.
-    explicit Noise(YAML::Node const& aNode) : mSeed(requireKey(aNode, csYamlKeySeed).as<uint32_t>()) {
+    explicit Noise(YAML::Node const& aNode) : mSeed(readFinite<uint32_t>(aNode, csYamlKeySeed)) {
     }
 
     uint32_t getSeed() const { return mSeed; }

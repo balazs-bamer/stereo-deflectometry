@@ -12,36 +12,19 @@ Camera::Camera(YAML::Node const& aNode, double const aWavelength, Noise const& a
     , mMirrorFit(aMirrorFit)
     , mDisplay(aDisplay) {
     updateTransform2mirror();  // mTransform2world is still the identity here
-    mDirectCalibrationViewBand = YAML::requireKey(aNode, csYamlKeyDcvb).as<double>();
-    YAML::Node const nodeFstop = YAML::requireKey(aNode, csYamlKeyFstop);
-    mFstop = nodeFstop.as<double>();
-    if(!(std::isfinite(mFstop) && mFstop > 0.)) {
-        throw YAML::RepresentationException(nodeFstop.Mark(), "Camera: fStop must be positive");
+    mDirectCalibrationViewBand = YAML::readPositive<double>(aNode, csYamlKeyDcvb);
+    if(mDirectCalibrationViewBand >= 0.8) {
+        throw YAML::RepresentationException(aNode[csYamlKeyDcvb].Mark(), "Camera: directCalibrationViewBand must be in (0 : 0.8)");
     }
     else {} // nothing to do
-    auto const nodeExposure = YAML::requireKey(aNode, csYamlKeyExposure);
-    mExposure = nodeExposure.as<double>();
-    if(!(std::isfinite(mExposure) && mExposure > 0.)) {
-        throw YAML::RepresentationException(nodeExposure.Mark(), "Camera: exposure must be positive");
-    }
-    else {} // nothing to do
-    auto const nodeGain = YAML::requireKey(aNode, csYamlKeyGain);
-    mGainDb = nodeGain.as<double>();
-    if(!(std::isfinite(mGainDb) && mGainDb >= 0.)) {
-        throw YAML::RepresentationException(nodeGain.Mark(), "Camera: gain must be finite and non-negative");
-    }
-    else {} // nothing to do
+    mFstop      = YAML::readPositive<double>(aNode, csYamlKeyFstop);
+    mExposure   = YAML::readPositive<double>(aNode, csYamlKeyExposure);
+    mGainDb     = YAML::readNonNegative<double>(aNode, csYamlKeyGain);
     mGainFactor = std::pow(10.0, mGainDb / 20.0);
-    auto const nodeFullWell = YAML::requireKey(aNode, csYamlKeyFullWell);
-    mFullWell = nodeFullWell.as<double>();
-    if(!(std::isfinite(mFullWell) && mFullWell > 0.)) {
-        throw YAML::RepresentationException(nodeFullWell.Mark(), "Camera: fullWell must be positive");
-    }
-    else {} // nothing to do
-    auto const nodeQuantumEfficiency = YAML::requireKey(aNode, csYamlKeyQuantumEfficiency);
-    mQuantumEfficiency = nodeQuantumEfficiency.as<double>();
-    if(!(mQuantumEfficiency > 0. && mQuantumEfficiency <= 1.)) {
-        throw YAML::RepresentationException(nodeQuantumEfficiency.Mark(), "Camera: quantumEfficiency must be in (0 : 1]");
+    mFullWell   = YAML::readPositive<double>(aNode, csYamlKeyFullWell);
+    mQuantumEfficiency = YAML::readPositive<double>(aNode, csYamlKeyQuantumEfficiency);
+    if(mQuantumEfficiency > 1.0) {
+        throw YAML::RepresentationException(aNode[csYamlKeyQuantumEfficiency].Mark(), "Camera: quantumEfficiency must be in (0 : 1]");
     }
     else {} // nothing to do
     if(aNode.contains(csYamlKeyCalibration)) {
@@ -90,8 +73,8 @@ Camera::Camera(YAML::Node const& aNode, double const aWavelength, Noise const& a
         }
         else {} // nothing to do
         auto const nodeSpread         = YAML::requireKey(nodeCalibration, csYamlKeySpread);
-        mSpreadMiddle   = YAML::requireKey(nodeSpread, csYamlKeyMiddle).as<double>();
-        mSpreadLongEdge = YAML::requireKey(nodeSpread, csYamlKeyLongEdge).as<double>();
+        mSpreadMiddle   = YAML::readFinite<double>(nodeSpread, csYamlKeyMiddle);
+        mSpreadLongEdge = YAML::readFinite<double>(nodeSpread, csYamlKeyLongEdge);
         mCalibrated = true;
     }
     else {} // nothing to do

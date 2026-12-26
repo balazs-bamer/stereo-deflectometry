@@ -18,7 +18,7 @@ Device::Device(YAML::Node const& aNode, double const aWavelength)
     else {} // nothing to do
     mWidth = resolution[0u];
     mHeight = resolution[1u];
-    mPixelSize = YAML::requireKey(aNode, csYamlKeyPixelSize).as<double>();
+    mPixelSize = YAML::readPositive<double>(aNode, csYamlKeyPixelSize);
     auto const nodeBitDepth = YAML::requireKey(aNode, csYamlKeyBitDepth);
     mBitDepth = nodeBitDepth.as<uint32_t>();
     if(mBitDepth < csBitDepthMin || mBitDepth > csBitDepthMax) {
