@@ -2,7 +2,7 @@
 // DisplaySimulated reading and writing the simulated node, the cover thickness in both, and DisplayReal rejecting it. Without the calibration code DisplaySimulated requires
 // the calibration node, so the tests of other entries give one.
 
-#include "aimingPattern.h"
+#include "util/aimingPattern.h"
 #include "DisplayReal.h"
 #include "DisplaySimulated.h"
 #include "Noise.h"

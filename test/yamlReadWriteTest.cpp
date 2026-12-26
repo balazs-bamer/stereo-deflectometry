@@ -11,7 +11,7 @@
 // clipping at display white or fringes too faint for the camera's range are rejected.
 
 #include "Deflectometry.h"
-#include "mathUtil.h"
+#include "util/mathUtil.h"
 
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>

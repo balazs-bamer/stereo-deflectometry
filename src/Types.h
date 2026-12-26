@@ -1,8 +1,8 @@
 #ifndef DEFLECTOMETRY_TYPES_H
 #define DEFLECTOMETRY_TYPES_H
 
-#include "CoordinateTransform.h"
-#include "LinearAlgebra.h"
+#include "util/CoordinateTransform.h"
+#include "util/LinearAlgebra.h"
 
 #include <opencv2/core/mat.hpp>
 

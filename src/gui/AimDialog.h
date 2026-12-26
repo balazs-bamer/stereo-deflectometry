@@ -36,7 +36,7 @@ class ImageView;
 // of its two positions. The strip on top chooses the position. Real: the configuration's camera, its plugin opened
 // with its id and settings and started, captures continuously. Closing the dialog closes it. Simulation: the simulated
 // camera renders from the chosen position, whose pan and tilt are on the left. They change the experiment, File/Save
-// keeps them. If the display can't show the pattern, the dialog shows only why, and Close.
+// keeps them. If the display can't show the pattern any more, the dialog shows only why, and Close.
 class AimDialog final : public QDialog {
 private:
     static constexpr double csTiltLimit = 89.9; // the camera frame needs a direction that isn't vertical
@@ -57,9 +57,8 @@ private:
     std::unique_ptr<Capture>      mCapture;                // from it
 
 public:
-    // aError: why the display can't show the pattern, empty if it can.
-    AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment,
-              const QString& aError);
+    // The display shows the pattern already.
+    AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment);
 
     // Without a report, the dialog is going. Normally reject() has closed the plugin instance already.
     ~AimDialog() override;
@@ -71,7 +70,7 @@ public:
 
     bool havePosesChanged() const { return mPosesChanged; }
 
-    // The display can't show the pattern: closes the camera and shows only aError, and Close. Once.
+    // The display can't show the pattern any more: closes the camera and shows only aError, and Close. Once.
     void fail(const QString& aError);
 
     // The Close button, Esc and the window's close button.
@@ -111,8 +110,8 @@ private:
 
 // Tools/Aim cameras: the display gets the aiming pattern and its window shows it, then the modal dialog shows the
 // camera. The display window closes with the dialog. A real display needs its monitor, see findDisplayScreen(). Without
-// it, or if it goes away or changes its resolution while the dialog is open, the display window is hidden and the
-// dialog shows only why.
+// it, a message box tells why, and neither window opens. If it goes away or changes its resolution while the dialog is
+// open, the display window is hidden and the dialog shows only why.
 void aimCameras(QMainWindow& aWindow, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment,
                 std::unique_ptr<DisplayWindow>& aDisplayWindow);
 

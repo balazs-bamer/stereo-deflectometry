@@ -3,7 +3,7 @@
 // Ctrl+C kills the program.
 
 #include "Deflectometry.h"
-#include "Progress.h"
+#include "util/Progress.h"
 
 #include <yaml-cpp/yaml.h>
 

@@ -1,5 +1,5 @@
 #include "Camera.h"
-#include "yamlHelpers.h"
+#include "util/yamlHelpers.h"
 
 #include <cmath>
 

@@ -23,7 +23,7 @@
 //   With span 1.2 it rose again instead, to 2e-12 for one variable and 6e-10 for two at degree 40.
 // - fit time, both fits of a case: 2 x 20 degrees 0.7 s, 2 x 40: 46 s, 3 x 10: 25 s, 4 x 5: 43 s.
 
-#include "mathUtil.h"
+#include "util/mathUtil.h"
 
 #include <gtest/gtest.h>
 

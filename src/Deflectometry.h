@@ -6,7 +6,7 @@
 #include "MirrorThbs.h"
 #include "Display.h"
 #include "PhaseMeasure.h"
-#include "Progress.h"
+#include "util/Progress.h"
 
 #include <memory>
 

@@ -236,10 +236,9 @@ set_target_properties(gismo::gismo PROPERTIES
 add_dependencies(gismo::gismo gismoProject)
 
 
-# Code without itom and Qt, shared by the application and the unit tests.
+# Code without itom and Qt, shared by the application and the unit tests. The helpers are in util/, included as
+# "util/<header>" from outside it.
 add_library(deflectometryCore STATIC
-    aimingPattern.h
-    aimingPattern.cpp
     Device.h
     Device.cpp
     Camera.h
@@ -247,8 +246,6 @@ add_library(deflectometryCore STATIC
     CameraReal.h
     CameraSimulated.h
     CameraSimulated.cpp
-    CoordinateTransform.h
-    CoordinateTransform.cpp
     Deflectometry.h
     Deflectometry.cpp
     Display.h
@@ -257,21 +254,26 @@ add_library(deflectometryCore STATIC
     DisplayReal.cpp
     DisplaySimulated.h
     DisplaySimulated.cpp
-    LinearAlgebra.h
     Mirror.h
     MirrorThbs.h
     MirrorThbs.cpp
     PhaseMeasure.h
     PhaseMeasure3.h
-    Progress.h
-    Progress.cpp
-    Timestamp.h
-    Timestamp.cpp
     Types.h
-    mathUtil.cpp
-    mathUtil.h
-    yamlHelpers.cpp
-    yamlHelpers.h
+    util/aimingPattern.h
+    util/aimingPattern.cpp
+    util/CoordinateTransform.h
+    util/CoordinateTransform.cpp
+    util/LinearAlgebra.h
+    util/mathUtil.cpp
+    util/mathUtil.h
+    util/NeumaierSum.h
+    util/Progress.h
+    util/Progress.cpp
+    util/Timestamp.h
+    util/Timestamp.cpp
+    util/yamlHelpers.cpp
+    util/yamlHelpers.h
 )
 target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 # Camera.h includes <opencv2/core/mat.hpp>. OpenCV's imported targets carry no include directories

@@ -5,9 +5,9 @@
 #include "imageConversion.h"
 #include "itomPlugin.h"
 
-#include "aimingPattern.h"
+#include "util/aimingPattern.h"
 #include "CameraReal.h"
-#include "CoordinateTransform.h"
+#include "util/CoordinateTransform.h"
 #include "Deflectometry.h"
 #include "Display.h"
 #include "DisplayReal.h"
@@ -67,8 +67,7 @@ Eigen::Vector3d getDirection(double aPan, double aTilt) {
 } // namespace
 
 
-AimDialog::AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment,
-                     const QString& aError)
+AimDialog::AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflectometry::Deflectometry& aExperiment)
     : QDialog(aParent)
     , mAddInManager(aAddInManager)
     , mExperiment(aExperiment)
@@ -143,11 +142,7 @@ AimDialog::AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflect
     outer->addWidget(buttons);
 
     connect(mPosition, &QComboBox::currentIndexChanged, this, [this]() { choosePosition(); });
-    if (!aError.isEmpty()) {
-        fail(aError);
-        resize(800, 400);
-    }
-    else if (mExperiment.isSimulation()) {
+    if (mExperiment.isSimulation()) {
         choosePosition();
     }
     else {
@@ -358,16 +353,19 @@ void aimCameras(QMainWindow& aWindow, ito::AddInManager& aAddInManager, deflecto
     if (real != nullptr) {
         screen = findDisplayScreen(*real, aWindow.screen(), error);
     }
+    if (!error.isEmpty()) {
+        QMessageBox box(QMessageBox::Critical, "Aim cameras",
+                        QString("Could not show the aiming pattern\n\n%1").arg(error), QMessageBox::Ok, &aWindow);
+        box.setTextFormat(Qt::PlainText);
+        box.setTextInteractionFlags(Qt::TextSelectableByMouse); // the model and connector may be copied
+        box.exec();
+        return;
+    }
     if (aDisplayWindow == nullptr || aDisplayWindow->isSimulation() != aExperiment.isSimulation()) {
         aDisplayWindow = std::make_unique<DisplayWindow>(aExperiment.isSimulation());
     }
-    if (error.isEmpty()) {
-        aDisplayWindow->showContent(display, screen);
-    }
-    else {
-        aDisplayWindow->hide();
-    }
-    AimDialog dialog(&aWindow, aAddInManager, aExperiment, error);
+    aDisplayWindow->showContent(display, screen);
+    AimDialog dialog(&aWindow, aAddInManager, aExperiment);
     dialog.setWindowModality(Qt::WindowModal); // the display window stays usable
     if (screen != nullptr) {
         // Before Qt moves the display window to another screen.

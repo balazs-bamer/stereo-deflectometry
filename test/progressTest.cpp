@@ -1,7 +1,7 @@
 // Progress reporting and cancellation through Observer and ProgressScope, alone and in Deflectometry::run.
 
 #include "Deflectometry.h"
-#include "Progress.h"
+#include "util/Progress.h"
 
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>

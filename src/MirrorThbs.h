@@ -2,7 +2,7 @@
 #define DEFLECTOMETRY_MIRRORTHBS_H
 
 #include "Mirror.h"
-#include "yamlHelpers.h"
+#include "util/yamlHelpers.h"
 #include "gsHSplines/gsTHBSpline.h"
 
 #include <limits>

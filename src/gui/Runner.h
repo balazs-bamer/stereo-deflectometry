@@ -1,7 +1,7 @@
 #ifndef DEFLECTOMETRY_GUI_RUNNER_H
 #define DEFLECTOMETRY_GUI_RUNNER_H
 
-#include "Progress.h"
+#include "util/Progress.h"
 
 #include <QString>
 #include <QThread>

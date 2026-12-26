@@ -1,7 +1,7 @@
 #ifndef DEFLECTOMETRY_MIRROR_H
 #define DEFLECTOMETRY_MIRROR_H
 
-#include "LinearAlgebra.h"
+#include "util/LinearAlgebra.h"
 #include "Types.h"
 #include "Display.h"
 #include "Noise.h"

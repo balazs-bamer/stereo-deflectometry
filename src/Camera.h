@@ -1,15 +1,15 @@
 #ifndef DEFLECTOMETRY_CAMERA_H
 #define DEFLECTOMETRY_CAMERA_H
 
-#include "yamlHelpers.h"
-#include "mathUtil.h"
-#include "CoordinateTransform.h"
+#include "util/yamlHelpers.h"
+#include "util/mathUtil.h"
+#include "util/CoordinateTransform.h"
 #include "Device.h"
 #include "MirrorThbs.h"
 #include "Display.h"
 #include "Noise.h"
 #include "Types.h"
-#include "LinearAlgebra.h"
+#include "util/LinearAlgebra.h"
 
 #include <opencv2/core/mat.hpp>
 

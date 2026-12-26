@@ -1,7 +1,7 @@
 #ifndef DEFLECTOMETRY_DEVICE_H
 #define DEFLECTOMETRY_DEVICE_H
 
-#include "Timestamp.h"
+#include "util/Timestamp.h"
 
 #include <yaml-cpp/yaml.h>
 

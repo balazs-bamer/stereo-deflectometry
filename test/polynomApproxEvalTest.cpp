@@ -1,7 +1,7 @@
 // PolynomApprox::eval() against polynomials that the approximation represents exactly. The fit then
 // reproduces them up to rounding, so any larger deviation comes from eval() or from the fit itself.
 
-#include "mathUtil.h"
+#include "util/mathUtil.h"
 
 #include <gtest/gtest.h>
 

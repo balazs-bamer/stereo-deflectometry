@@ -1,7 +1,7 @@
 // Writes PolynomApprox objects with exportTo() and reads them back with the YAML::Node constructor,
 // for one and two variables.
 
-#include "mathUtil.h"
+#include "util/mathUtil.h"
 
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>

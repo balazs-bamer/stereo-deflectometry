@@ -1,7 +1,7 @@
 #ifndef DEFLECTOMETRY_NOISE_H
 #define DEFLECTOMETRY_NOISE_H
 
-#include "yamlHelpers.h"
+#include "util/yamlHelpers.h"
 #include <cstdint>
 
 

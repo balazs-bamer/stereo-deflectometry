@@ -1,8 +1,8 @@
 #ifndef DEFLECTOMETRY_DISPLAY_H
 #define DEFLECTOMETRY_DISPLAY_H
 
-#include "yamlHelpers.h"
-#include "mathUtil.h"
+#include "util/yamlHelpers.h"
+#include "util/mathUtil.h"
 #include "Device.h"
 #include "Noise.h"
 #include "Types.h"
