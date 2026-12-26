@@ -274,6 +274,8 @@ add_library(deflectometryCore STATIC
     util/Timestamp.cpp
     util/yamlHelpers.cpp
     util/yamlHelpers.h
+    util/log.h
+    util/log.cpp
 )
 target_include_directories(deflectometryCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 # Camera.h includes <opencv2/core/mat.hpp>. OpenCV's imported targets carry no include directories
@@ -283,6 +285,10 @@ target_link_libraries(deflectometryCore PUBLIC
     Eigen3::Eigen
     gismo::gismo # LinearAlgebra.h, included by every header using Eigen, includes G+Smo
     yaml-cpp::yaml-cpp # yamlHelpers.h, included by mathUtil.h, includes <yaml-cpp/yaml.h>
+    # util/log.h includes cpp-logger's headers: the target gives cpp-logger/src and, for Log.h's PoolAllocator.h,
+    # cpp-logger/cpp-memory-manager. Its std app interface needs threads.
+    cpp-logger::cpp-logger
+    Threads::Threads
     ${OpenCV_LIBS}
 )
 # USE_CALIBRATION is PUBLIC: headers may test it, so every translation unit must see the same value.

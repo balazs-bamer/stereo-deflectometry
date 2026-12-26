@@ -4,6 +4,7 @@
 
 #include "Deflectometry.h"
 #include "util/Progress.h"
+#include "util/log.h"
 
 #include <yaml-cpp/yaml.h>
 
@@ -89,35 +90,38 @@ void writeResult(deflectometry::Deflectometry const& aExperiment, std::filesyste
 
 
 int main(int aArgc, char* aArgv[]) {
-    if(aArgc < 2 || aArgc > 3) {
-        std::cerr << "Usage: " << aArgv[0] << " <configuration.yaml> [<result.yaml>]\n";
-        return csExitUsage;
-    }
-    else {} // nothing to do
+    initLog("deflectometryCli.log");
+    Log::i<Log::info>(lt::sys) << "deflectometryCli";
 
     int result = csExitOk;
-    try {
-        deflectometry::Deflectometry experiment(YAML::LoadFile(aArgv[1]));
-        if(!experiment.isSimulation()) {
-            throw std::invalid_argument("Only simulation is allowed in command line run.");
+    if(aArgc < 2 || aArgc > 3) {
+        std::cerr << "Usage: " << aArgv[0] << " <configuration.yaml> [<result.yaml>]\n";
+    }
+    else {
+        try {
+            deflectometry::Deflectometry experiment(YAML::LoadFile(aArgv[1]));
+            if(!experiment.isSimulation()) {
+                throw std::invalid_argument("Only simulation is allowed in command line run.");
+            }
+            else {} // nothing to do
+            std::signal(SIGINT, onInterrupt);
+            ConsoleObserver observer;
+            experiment.run(observer);
+            std::signal(SIGINT, SIG_DFL);
+            if(aArgc == 3) {
+                writeResult(experiment, aArgv[2]);
+            }
+            else {} // nothing to do
         }
-        else {} // nothing to do
-        std::signal(SIGINT, onInterrupt);
-        ConsoleObserver observer;
-        experiment.run(observer);
-        std::signal(SIGINT, SIG_DFL);
-        if(aArgc == 3) {
-            writeResult(experiment, aArgv[2]);
+        catch(deflectometry::Cancelled const&) {
+            std::cerr << "Cancelled\n";
+            result = csExitCancelled;
         }
-        else {} // nothing to do
+        catch(std::exception const& aException) {
+            std::cerr << "Error: " << aException.what() << '\n';
+            result = csExitError;
+        }
     }
-    catch(deflectometry::Cancelled const&) {
-        std::cerr << "Cancelled\n";
-        result = csExitCancelled;
-    }
-    catch(std::exception const& aException) {
-        std::cerr << "Error: " << aException.what() << '\n';
-        result = csExitError;
-    }
+    doneLog();
     return result;
 }

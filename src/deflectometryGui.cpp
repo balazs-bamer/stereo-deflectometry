@@ -7,6 +7,7 @@
 #include "Display.h"
 #include "Mirror.h"
 #include "PhaseMeasure.h"
+#include "util/log.h"
 
 // Defines the itom API function table in this translation unit (exactly one per executable). Before any other itom
 // header, the gui headers include them too: the first inclusion of apiFunctionsInc.h decides.
@@ -49,6 +50,9 @@ static_assert(std::is_abstract_v<deflectometry::PhaseMeasure>);
 
 
 int main(int aArgc, char* aArgv[]) {
+    initLog("deflectometryGui.log");
+    Log::i<Log::info>(lt::sys) << "deflectometryCli";
+
     using namespace deflectometry::gui;
 
     QApplication application(aArgc, aArgv);
@@ -164,5 +168,6 @@ int main(int aArgc, char* aArgv[]) {
     experiment.reset();
     graphApi.closeAllFigures();
     ito::AddInManager::closeInstance();
+    doneLog();
     return result;
 }
