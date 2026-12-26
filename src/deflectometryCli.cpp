@@ -98,6 +98,10 @@ int main(int aArgc, char* aArgv[]) {
     int result = csExitOk;
     try {
         deflectometry::Deflectometry experiment(YAML::LoadFile(aArgv[1]));
+        if(!experiment.isSimulation()) {
+            throw std::invalid_argument("Only simulation is allowed in command line run.");
+        }
+        else {} // nothing to do
         std::signal(SIGINT, onInterrupt);
         ConsoleObserver observer;
         experiment.run(observer);
