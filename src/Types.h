@@ -54,6 +54,17 @@ struct RealCameraInfo {
     PixelLocations      mPixelLocations;
 };
 
+// The colour mContent is shown in: the aiming pattern in white, everything measured or calibrated in green, the
+// channel both use.
+enum class ContentColor { White, Green };
+
+struct DisplayContent {
+    // The colour mContent is shown in, set by the function that rendered it.
+    ContentColor mColor = ContentColor::Green;
+    // What an ideal display shows: the intended relative luminance [0 : 1] of each pixel, CV_64FC1, mHeight rows and mWidth columns.
+    cv::Mat      mData;
+};
+
 } // namespace deflectometry
 
 #endif // DEFLECTOMETRY_TYPES_H

@@ -1,6 +1,7 @@
 // Stereo deflectometry application: a Qt main window on top of itom's plugin manager.
 // No Python: only the itom libraries (AddInManager, DataObject, common, plot) are used.
 
+#include "aimingPattern.h"
 #include "Camera.h"
 #include "CameraReal.h"
 #include "CoordinateTransform.h"
@@ -1421,7 +1422,7 @@ private:
 // pre-compensation isn't applied yet.
 QImage toDisplayImage(const deflectometry::Display& aDisplay) {
     const cv::Mat& content = aDisplay.getContent();
-    const bool     green   = aDisplay.getContentColor() == deflectometry::Display::ContentColor::Green;
+    const bool     green   = aDisplay.getContentColor() == deflectometry::ContentColor::Green;
     QImage         result(content.cols, content.rows, QImage::Format_RGB32);
     for (int y = 0; y < content.rows; ++y) {
         const double* const source = content.ptr<double>(y);
@@ -1884,7 +1885,7 @@ private:
 };
 
 
-// Tools/Aim cameras: the display renders the aiming pattern and its window shows it, then the modal dialog shows the
+// Tools/Aim cameras: the display gets the aiming pattern and its window shows it, then the modal dialog shows the
 // camera. The display window closes with the dialog. A real display needs its monitor, see findDisplayScreen(). Without
 // it, or if it goes away or changes its resolution while the dialog is open, the display window is hidden and the
 // dialog shows only why.
@@ -1892,7 +1893,7 @@ void aimCameras(QMainWindow& aWindow, ito::AddInManager& aAddInManager, deflecto
                 std::unique_ptr<DisplayWindow>& aDisplayWindow) {
     deflectometry::Display& display = aExperiment.getDisplay();
     try {
-        display.renderAimingPattern();
+        display.setContent(deflectometry::renderAimingPattern(display));
     }
     catch (const std::exception& exception) {
         QMessageBox box(QMessageBox::Critical, "Aim cameras",

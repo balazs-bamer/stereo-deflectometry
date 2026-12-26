@@ -1,7 +1,8 @@
-// Display::renderFringes and Display::renderAimingPattern into Display::mContent, reading and writing the calibration node with its date,
+// Display::renderFringes into Display::mContent, renderAimingPattern set into it with Display::setContent, reading and writing the calibration node with its date,
 // DisplaySimulated reading and writing the simulated node, the cover thickness in both, and DisplayReal rejecting it. Without the calibration code DisplaySimulated requires
 // the calibration node, so the tests of other entries give one.
 
+#include "aimingPattern.h"
 #include "DisplayReal.h"
 #include "DisplaySimulated.h"
 #include "Noise.h"
@@ -14,6 +15,7 @@
 #include <cmath>
 #include <numbers>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -349,11 +351,11 @@ TEST(Display, RealRejectsSimulated) {
 // The 18 x 9 whole cells above the ruler band have their markers, but the F's cell right of the centre and above it,
 // each detected where its id puts it. Fringes rendered after it are shown green.
 TEST(DisplayAimingPattern, MarkersAreWhereTheirIdsPutThem) {
-  using deflectometry::Display;
+  using namespace deflectometry;
   deflectometry::Noise const noise(YAML::Load("seed: 1"));
   deflectometry::DisplaySimulated display(YAML::Load("{resolution: [1920, 1080], pixelSize: 0.4845, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8" +
                                                      calibrationEntry() + "}"), csWavelength, noise);
-  display.renderAimingPattern();
+  display.setContent(renderAimingPattern(display));
   EXPECT_EQ(display.getContentColor(), ContentColor::White);
   cv::Mat const& content = display.getContent();
   ASSERT_EQ(content.type(), CV_64FC1);
@@ -366,15 +368,15 @@ TEST(DisplayAimingPattern, MarkersAreWhereTheirIdsPutThem) {
   detector.detectMarkers(gray, corners, ids);
   EXPECT_EQ(ids.size(), 18u * 9u - 1u);
   EXPECT_EQ(std::set<int>(ids.begin(), ids.end()).size(), ids.size());
-  int const    cells  = 2 * Display::csAimingCellRange + 1;
-  double const step   = Display::csAimingGridStep;
-  double const margin = (step - Display::csAimingLineWidth - Display::csAimingMarkerSize - Display::csAimingLabelHeight) / 3.;
+  int const    cells  = 2 * gsAimingCellRange + 1;
+  double const step   = gsAimingGridStep;
+  double const margin = (step - gsAimingLineWidth - gsAimingMarkerSize - gsAimingLabelHeight) / 3.;
   for(std::size_t k = 0u; k < ids.size(); ++k) {
-    int const i = ids[k] % cells - Display::csAimingCellRange;
-    int const j = ids[k] / cells - Display::csAimingCellRange;
+    int const i = ids[k] % cells - gsAimingCellRange;
+    int const j = ids[k] / cells - gsAimingCellRange;
     EXPECT_TRUE(i >= -9 && i <= 8 && j >= -5 && j <= 3 && !(i == 0 && j == -1)) << "id " << ids[k];
     double const x = (i + .5) * step;
-    double const y = j * step + .5 * Display::csAimingLineWidth + margin + .5 * Display::csAimingMarkerSize;
+    double const y = j * step + .5 * gsAimingLineWidth + margin + .5 * gsAimingMarkerSize;
     cv::Point2f centre(0.f, 0.f);
     for(auto const& corner : corners[k]) {
       centre += .25f * corner;
@@ -389,12 +391,33 @@ TEST(DisplayAimingPattern, MarkersAreWhereTheirIdsPutThem) {
 
 // A display too small for a grid cell still gets its ruler, and nothing breaks.
 TEST_F(DisplayFringes, AimingPatternFitsATinyDisplay) {
-  EXPECT_NO_THROW(mDisplay.renderAimingPattern());
+  EXPECT_NO_THROW(mDisplay.setContent(deflectometry::renderAimingPattern(mDisplay)));
   EXPECT_EQ(mDisplay.getContentColor(), deflectometry::ContentColor::White);
   cv::Mat const& content = mDisplay.getContent();
   EXPECT_EQ(content.cols, csWidth);
   EXPECT_EQ(content.rows, csHeight);
   EXPECT_EQ(cv::countNonZero(content != 0. & content != 1.), 0);
+}
+
+// setContent takes only CV_64FC1 of the resolution, and copies it: rendering after it leaves the caller's matrix.
+TEST_F(DisplayFringes, SetContentChecksAndCopies) {
+  using deflectometry::ContentColor;
+  using deflectometry::DisplayContent;
+  EXPECT_THROW(mDisplay.setContent(DisplayContent{ContentColor::White, cv::Mat(csHeight, csWidth + 1, CV_64FC1, 0.)}),
+               std::invalid_argument);
+  EXPECT_THROW(mDisplay.setContent(DisplayContent{ContentColor::White, cv::Mat(csHeight + 1, csWidth, CV_64FC1, 0.)}),
+               std::invalid_argument);
+  EXPECT_THROW(mDisplay.setContent(DisplayContent{ContentColor::White, cv::Mat(csHeight, csWidth, CV_8UC1, 0.)}),
+               std::invalid_argument);
+  EXPECT_THROW(mDisplay.setContent(DisplayContent{ContentColor::White, cv::Mat()}), std::invalid_argument);
+  EXPECT_EQ(mDisplay.getContentColor(), ContentColor::Green);
+  EXPECT_EQ(cv::countNonZero(mDisplay.getContent()), 0);
+  DisplayContent const given{ContentColor::White, cv::Mat(csHeight, csWidth, CV_64FC1, .25)};
+  mDisplay.setContent(given);
+  EXPECT_EQ(mDisplay.getContentColor(), ContentColor::White);
+  EXPECT_EQ(cv::countNonZero(mDisplay.getContent() != .25), 0);
+  mDisplay.renderFringes(1., 0., true);
+  EXPECT_EQ(cv::countNonZero(given.mData != .25), 0);
 }
 
 } // namespace

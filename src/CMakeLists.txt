@@ -238,6 +238,8 @@ add_dependencies(gismo::gismo gismoProject)
 
 # Code without itom and Qt, shared by the application and the unit tests.
 add_library(deflectometryCore STATIC
+    aimingPattern.h
+    aimingPattern.cpp
     Device.h
     Device.cpp
     Camera.h
