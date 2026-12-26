@@ -26,15 +26,15 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
                                                                  std::to_string(csBitDepthMin));
     }
     else {} // nothing to do
-    mContrast   = readNonNegative(aNode, csYamlKeyContrast);
-    mBrightness = readNonNegative(aNode, csYamlKeyBrightness);
+    mContrast   = YAML::readNonNegative<double>(aNode, csYamlKeyContrast);
+    mBrightness = YAML::readNonNegative<double>(aNode, csYamlKeyBrightness);
     auto const nodeWhiteLuminance = YAML::requireKey(aNode, csYamlKeyWhiteLuminance);
     mWhiteLuminance = nodeWhiteLuminance.as<double>();
     if(!(std::isfinite(mWhiteLuminance) && mWhiteLuminance > 0.)) {
         throw YAML::RepresentationException(nodeWhiteLuminance.Mark(), "Display: whiteLuminance must be positive");
     }
     else {} // nothing to do
-    mSettleTime = readNonNegative(aNode, csYamlKeySettleTime);
+    mSettleTime = YAML::readNonNegative<double>(aNode, csYamlKeySettleTime);
     mContent = cv::Mat(static_cast<int>(mHeight), static_cast<int>(mWidth), CV_64FC1, cv::Scalar(0.));
     if(aNode.contains(csYamlKeyCalibration)) {
         YAML::Node const nodeCalibration = aNode[csYamlKeyCalibration];
@@ -44,16 +44,6 @@ Display::Display(YAML::Node const& aNode, double const aWavelength, Noise const&
         mCalibrated = true;
     }
     else {} // nothing to do
-}
-
-double Display::readNonNegative(YAML::Node const& aNode, char const* const aKey) {
-    auto const   nodeSetting = YAML::requireKey(aNode, aKey);
-    double const result      = nodeSetting.as<double>();
-    if(!(std::isfinite(result) && result >= 0.)) {
-        throw YAML::RepresentationException(nodeSetting.Mark(), std::string("Display: ") + aKey + " must be finite and non-negative");
-    }
-    else {} // nothing to do
-    return result;
 }
 
 void Display::exportEntries(YAML::Emitter& aEmitter) const {
@@ -74,7 +64,7 @@ void Display::exportEntries(YAML::Emitter& aEmitter) const {
 
 void Display::readModel(YAML::Node const& aNode, double& aCoverThickness, PolynomApprox& aSurfaceDeviation,
                         PolynomApprox& aTransferFunction, PolynomApprox& aLuminanceFalloff) {
-    aCoverThickness = readNonNegative(aNode, csYamlKeyCoverThickness);
+    aCoverThickness = YAML::readNonNegative<double>(aNode, csYamlKeyCoverThickness);
     auto const nodeSurfaceDeviation = YAML::requireKey(aNode, csYamlKeySurfaceDeviation);
     auto const nodeTransferFunction  = YAML::requireKey(aNode, csYamlKeyTransferFunction);
     auto const nodeLuminanceFalloff = YAML::requireKey(aNode, csYamlKeyLuminanceFalloff);

@@ -125,8 +125,6 @@ public:
     virtual void        renderSurfaceDeviationCalibrationPattern() = 0;
 
 protected:
-    // Reads the required number aKey from aNode, it must be finite and non-negative.
-    static double readNonNegative(YAML::Node const& aNode, char const* const aKey);
     // The simulated node, read by DisplayFit, and the calibration node hold the same model: the cover thickness and the
     // three functions, read and written by these. The calibration node also has the date, the simulated one the black
     // level.
