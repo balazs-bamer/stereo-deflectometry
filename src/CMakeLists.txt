@@ -303,8 +303,33 @@ if(DEFLECTOMETRY_USE_CALIBRATION)
     target_link_libraries(deflectometryCore PUBLIC goptical_static)
 endif()
 
+# The Qt main window and its windows and dialogs, in gui/.
 add_executable(deflectometryGui
     deflectometryGui.cpp
+    gui/aboutDialog.h
+    gui/aboutDialog.cpp
+    gui/AimDialog.h
+    gui/AimDialog.cpp
+    gui/Capture.h
+    gui/Capture.cpp
+    gui/configurationFile.h
+    gui/configurationFile.cpp
+    gui/DisplayWindow.h
+    gui/DisplayWindow.cpp
+    gui/exceptionText.h
+    gui/exceptionText.cpp
+    gui/imageConversion.h
+    gui/imageConversion.cpp
+    gui/ImageView.h
+    gui/ImageView.cpp
+    gui/itomPlugin.h
+    gui/itomPlugin.cpp
+    gui/ParameterForm.h
+    gui/ParameterForm.cpp
+    gui/Runner.h
+    gui/Runner.cpp
+    gui/TryVideoDialog.h
+    gui/TryVideoDialog.cpp
 )
 add_dependencies(deflectometryGui itomProject)
 
