@@ -2,6 +2,7 @@
 #include "exceptionText.h"
 
 #include "Deflectometry.h"
+#include "../util/log.h"
 
 #include <QAction>
 #include <QMainWindow>
@@ -48,6 +49,7 @@ void Runner::start(deflectometry::Deflectometry& aExperiment) {
     mWasCancelled = false;
     mError.clear();
     mThread.reset(QThread::create([this, &aExperiment, &progress = *mProgress]() {
+        Log::registerCurrentTask("measure");
         try {
             aExperiment.run(progress);
         }
@@ -60,6 +62,7 @@ void Runner::start(deflectometry::Deflectometry& aExperiment) {
         catch (...) {
             mError = "Unknown exception, not derived from std::exception";
         }
+        Log::unregisterCurrentTask();
     }));
     // Queued, so finish() runs in the GUI thread. The context mTimer drops it if this Runner is gone.
     QObject::connect(mThread.get(), &QThread::finished, &mTimer, [this]() { finish(); });

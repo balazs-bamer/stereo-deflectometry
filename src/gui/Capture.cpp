@@ -1,6 +1,7 @@
 #include "Capture.h"
 #include "imageConversion.h"
 #include "itomPlugin.h"
+#include "../util/log.h"
 
 #include "DataObject/dataobj.h"
 
@@ -48,6 +49,7 @@ void Capture::requestStill() {
 
 
 void Capture::run() {
+    Log::registerCurrentTask("capture");
     auto nextStart = std::chrono::steady_clock::now(); // of continuous capture
     for (;;) {
         {
@@ -86,6 +88,7 @@ void Capture::run() {
             QMetaObject::invokeMethod(&mContext, [this]() { deliver(); }, Qt::QueuedConnection);
         }
     }
+    Log::unregisterCurrentTask();
 }
 
 
