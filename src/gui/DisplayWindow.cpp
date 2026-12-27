@@ -37,8 +37,8 @@ QString describeScreen(const QScreen& aScreen) {
 
 
 QScreen* findDisplayScreen(const deflectometry::DisplayReal& aDisplay, const QScreen* aMainScreen, QString& aError) {
-    Log::i(lt::guiI) << "Desired monitor model: " << aDisplay.getMonitorModel();
-    Log::i(lt::guiI) << "Desired monitor connector: " << aDisplay.getMonitorConnector();
+    Log::i(lt::sysI) << "Desired monitor model: " << aDisplay.getMonitorModel();
+    Log::i(lt::sysI) << "Desired monitor connector: " << aDisplay.getMonitorConnector();
     const QString model     = QString::fromStdString(aDisplay.getMonitorModel());
     const QString connector = QString::fromStdString(aDisplay.getMonitorConnector());
     const QString wanted =
@@ -47,7 +47,7 @@ QScreen* findDisplayScreen(const deflectometry::DisplayReal& aDisplay, const QSc
     QString         connected;
     for (QScreen* const screen : QGuiApplication::screens()) {
         connected += QString("\n    %1").arg(describeScreen(*screen));
-        Log::i(lt::guiI) << "found model: " << screen->model().toStdString() << " connector: " << screen->name().toStdString();
+        Log::i(lt::sysI) << "found model: " << screen->model().toStdString() << " connector: " << screen->name().toStdString();
         if (screen->model() == model && (connector.isEmpty() || screen->name() == connector)) {
             matches.append(screen);
         }
@@ -77,7 +77,7 @@ QScreen* findDisplayScreen(const deflectometry::DisplayReal& aDisplay, const QSc
     }
     else {
         result = matches.front();
-        Log::i(lt::guiI) << "using model: " << result->model().toStdString() << " connector: " << result->name().toStdString();
+        Log::i(lt::sysI) << "using model: " << result->model().toStdString() << " connector: " << result->name().toStdString();
     }
     return result;
 }

@@ -2,6 +2,7 @@
 #include "exceptionText.h"
 
 #include "Deflectometry.h"
+#include "../util/log.h"
 
 #include <yaml-cpp/yaml.h>
 
@@ -60,6 +61,10 @@ QString loadConfiguration(const QString& aFileName, std::unique_ptr<deflectometr
     catch (...) {
         error = "Unknown exception, not derived from std::exception";
     }
+    if(!error.isEmpty()) {
+        Log::i(lt::sysE) << "loadConfiguration: " << error.toStdString();
+    }
+    else {} // nothing to do
     return error;
 }
 
@@ -89,6 +94,10 @@ QString writeConfiguration(const QString& aFileName, const deflectometry::Deflec
     catch (...) {
         error = "Unknown exception, not derived from std::exception";
     }
+    if(!error.isEmpty()) {
+        Log::i(lt::sysE) << "loadConfiguration: " << error.toStdString();
+    }
+    else {} // nothing to do
     return error;
 }
 
