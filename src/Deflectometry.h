@@ -6,6 +6,7 @@
 #include "MirrorThbs.h"
 #include "Display.h"
 #include "PhaseMeasure.h"
+#include "util/aimingOverlay.h"
 #include "util/Progress.h"
 
 #include <memory>
@@ -51,7 +52,9 @@ private:
     bool                                    mSimulation;
     // The effective wavelength in mm, given to the camera and the display, see Device::mWavelength.
     double                                  mWavelength;
-    // Only used in initial version of simulation. Later even simulation will rely on estimated values.
+    // Simulation: the poses the simulated camera captures from, the real ones. Later even simulation will rely on
+    // estimated values. Real: the target poses to aim the camera at, the measurement estimates the real ones from the
+    // direct view.
     CameraPositions                         mCameraPositions;
     bool                                    mHasCameraPositions = false;  // read, so they are written back
     // Images showing the experiment with the display fully black. To be substracted from each measurement image.
@@ -78,14 +81,20 @@ public:
     Display const& getDisplay()   const { return *mDisplay; }
     Camera const&  getCamera()    const { return *mCamera; }
 
-    // Simulation: the camera positions as read, the identity if the file has none. A real run has none.
+    // The camera positions as read, see mCameraPositions, the identity if the file has none.
     CoordinateTransform const& getCameraPosition(uint32_t const aIndex) const { return mCameraPositions.at(aIndex); }
+    bool                       hasCameraPositions() const { return mHasCameraPositions; }
     // Simulation only, throws std::logic_error otherwise. The positions are written back then, even if the file had
     // none.
     void                       setCameraPosition(uint32_t const aIndex, CoordinateTransform const& aPosition);
     // Simulation only, throws std::logic_error otherwise: what the camera captures from position aIndex. Empty until
     // the simulated camera can render.
     cv::Mat                    captureSimulated(uint32_t const aIndex);
+    // The lines to draw over the image while aiming the camera at position aIndex, see computeAimingOverlay(). The
+    // ghost's target pose is the camera position, none without camera positions. The rim is the reference mirror's
+    // if it is a THB spline with a surface, so in simulation it has the sag, else the measured mirror's aperture,
+    // which lacks the sag until a fit gives it a surface. Not thread safe, see Camera::project().
+    AimingOverlay              getAimingOverlay(uint32_t const aIndex) const;
 };
 
 } // namespace deflectometry

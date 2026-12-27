@@ -137,12 +137,12 @@ ito::RetVal openGrabber(ito::AddInManager& aAddInManager, const QString& aName, 
     ito::RetVal          result    = aAddInManager.getInitParams(aName, ito::typeDataIO, &index, mandatory, optional);
     if (result.containsError() || index < 0) {
         if(result.containsError()) {
-            Log::i(lt::guiE) << "openGrabber: failed to init grabber: " << std::string(result.errorMessage());
+            Log::i(lt::sysE) << "openGrabber: failed to init grabber: " << std::string(result.errorMessage());
             return result;   
         }
         else {
             auto const error = std::string("No plugin ") + aName.toStdString();
-            Log::i(lt::guiE) << "openGrabber: failed to init grabber: " << error;
+            Log::i(lt::sysE) << "openGrabber: failed to init grabber: " << error;
             return ito::RetVal::format(ito::retError, 0, error.c_str());
         }
     }

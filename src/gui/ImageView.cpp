@@ -2,6 +2,8 @@
 
 #include <QDoubleSpinBox>
 #include <QLabel>
+#include <QPainter>
+#include <QPen>
 #include <QPixmap>
 #include <QResizeEvent>
 #include <QSignalBlocker>
@@ -35,6 +37,19 @@ void ImageView::setImage(const QImage& aImage) {
         mSize->setText(QString("%1 x %2").arg(mImage.width()).arg(mImage.height()));
         fit();
     }
+    render();
+}
+
+
+void ImageView::setOverlay(const QList<OverlayLine>& aLines, const QSize& aSize) {
+    mOverlay     = aLines;
+    mOverlaySize = aSize;
+    render();
+}
+
+
+void ImageView::showOverlay(bool aShown) {
+    mOverlayShown = aShown;
     render();
 }
 
@@ -79,11 +94,24 @@ void ImageView::render() {
         return;
     }
     const double ratio = mRatio->value();
-    const QImage shown =
+    QImage       shown =
         ratio >= 1.0 ? mImage
                      : mImage.scaled(std::max(1, static_cast<int>(std::floor(mImage.width() * ratio))),
                                      std::max(1, static_cast<int>(std::floor(mImage.height() * ratio))),
                                      Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (mOverlayShown && !mOverlay.isEmpty() && !mOverlaySize.isEmpty()) {
+        shown = shown.convertToFormat(QImage::Format_RGB32); // a grey image can't take colours
+        QPainter painter(&shown);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.scale(static_cast<double>(shown.width()) / mOverlaySize.width(),
+                      static_cast<double>(shown.height()) / mOverlaySize.height());
+        for (const OverlayLine& line : mOverlay) {
+            QPen pen(line.mColor, csOverlayWidth, line.mStyle);
+            pen.setCosmetic(true); // the width in pixels of the view
+            painter.setPen(pen);
+            painter.drawPolyline(line.mPoints);
+        }
+    }
     mPicture->setPixmap(QPixmap::fromImage(shown));
     mPicture->resize(shown.size());
 }

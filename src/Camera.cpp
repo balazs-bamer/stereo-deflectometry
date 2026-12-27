@@ -80,6 +80,77 @@ Camera::Camera(YAML::Node const& aNode, double const aWavelength, Noise const& a
     else {} // nothing to do
 }
 
+bool Camera::project(Eigen::Vector3d const& aPoint, Eigen::Vector2d& aPixel) const {
+    constexpr uint32_t cMaxIterations = 30u;
+    constexpr uint32_t cMaxHalvings   = 20u;    // of a Newton step that doesn't get closer
+    constexpr double   cStep          = 1e-3;   // mm on the sensor, for the central differences
+    constexpr double   cTolerance     = 1e-9;   // the miss relative to the depth, in radians
+    if(!mCalibrated || !(aPoint.z() > 0.)) {
+        return false;
+    }
+    else {} // nothing to do
+    double const depth = aPoint.z();
+    // Where the ray of aSensor crosses the plane z = depth, minus aPoint. The ray starts at the entrance pupil
+    // crossing (x, y, 0) and passes through the conjugate point. False if the conjugate point isn't in front.
+    auto const getMiss = [&](Eigen::Vector2d const& aSensor, Eigen::Vector2d& aMiss) {
+        double const          x = aSensor.x();
+        double const          y = aSensor.y();
+        double const          conjugateZ = mConjugatePointZ.eval({x, y});
+        Eigen::Vector2d const pupil(mEntrancePupilX.eval({x, y}), mEntrancePupilY.eval({x, y}));
+        Eigen::Vector2d const conjugate(mConjugatePointX.eval({x, y}), mConjugatePointY.eval({x, y}));
+        aMiss = pupil + (conjugate - pupil) * (depth / conjugateZ) - aPoint.head<2>();
+        return conjugateZ > 0. && std::isfinite(aMiss.x()) && std::isfinite(aMiss.y());
+    };
+    Eigen::Vector2d sensor = Eigen::Vector2d::Zero();
+    Eigen::Vector2d miss;
+    if(!getMiss(sensor, miss)) {
+        return false;
+    }
+    else {} // nothing to do
+    for(uint32_t iteration = 0u; iteration < cMaxIterations; ++iteration) {
+        if(miss.norm() <= cTolerance * depth) {
+            aPixel = Eigen::Vector2d(sensor.x() / mPixelSize + .5 * mWidth, sensor.y() / mPixelSize + .5 * mHeight);
+            return true;
+        }
+        else {} // nothing to do
+        Eigen::Matrix2d jacobian;
+        for(int k = 0; k < 2; ++k) {
+            Eigen::Vector2d delta = Eigen::Vector2d::Zero();
+            delta[k] = cStep;
+            Eigen::Vector2d plus;
+            Eigen::Vector2d minus;
+            if(!getMiss(sensor + delta, plus) || !getMiss(sensor - delta, minus)) {
+                return false;
+            }
+            else {} // nothing to do
+            jacobian.col(k) = (plus - minus) / (2. * cStep);
+        }
+        double const determinant = jacobian(0, 0) * jacobian(1, 1) - jacobian(0, 1) * jacobian(1, 0);
+        if(!(std::abs(determinant) > 0.)) {
+            return false;
+        }
+        else {} // nothing to do
+        Eigen::Vector2d const step(( jacobian(1, 1) * miss.x() - jacobian(0, 1) * miss.y()) / determinant,
+                                   (-jacobian(1, 0) * miss.x() + jacobian(0, 0) * miss.y()) / determinant);
+        double          scale = 1.;
+        bool            closer = false;
+        Eigen::Vector2d next;
+        Eigen::Vector2d nextMiss;
+        for(uint32_t halving = 0u; halving < cMaxHalvings && !closer; ++halving) {
+            next   = sensor - scale * step;
+            closer = getMiss(next, nextMiss) && nextMiss.norm() < miss.norm();
+            scale *= .5;
+        }
+        if(!closer) {
+            return false;
+        }
+        else {} // nothing to do
+        sensor = next;
+        miss   = nextMiss;
+    }
+    return false;
+}
+
 void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     aEmitter << YAML::Key << csYamlKeyDcvb << YAML::Value << YAML::exactPrecision() << mDirectCalibrationViewBand;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -194,6 +195,33 @@ MirrorThbs::MirrorThbs(YAML::Node const& aNode, Noise const& aNoise, Display& aD
         mSurface     = gismo::gsTHBSpline<cDimension, real_t>(basis, coefs);
     }
     else {} // nothing to do
+}
+
+Locations3d MirrorThbs::getRim(uint32_t const aCount) const {
+    constexpr double cSupportSlack = 1e-9;  // mm, the edge may touch the spline's support
+    gismo::gsMatrix<real_t> parameters(cDimension, aCount);
+    for(uint32_t i = 0u; i < aCount; ++i) {
+        double const angle = 2. * std::numbers::pi * i / aCount;
+        parameters(0, i) = mRadius * std::cos(angle);
+        parameters(1, i) = mRadius * std::sin(angle);
+    }
+    Locations3d rim(3, aCount);
+    rim.topRows<2>() = parameters;
+    rim.row(2).setZero();
+    if(hasSurface()) {
+        gismo::gsMatrix<real_t> const support = mSurface.support();  // the lower corner, then the upper one
+        bool covered = true;
+        for(short v = 0; v < cDimension && covered; ++v) {
+            covered = parameters.row(v).minCoeff() >= support(v, 0) - cSupportSlack
+                   && parameters.row(v).maxCoeff() <= support(v, 1) + cSupportSlack;
+        }
+        if(covered) {
+            rim.row(2) = mSurface.eval(parameters);
+        }
+        else {} // nothing to do
+    }
+    else {} // nothing to do
+    return mTransform2world.getForward() * rim;
 }
 
 void MirrorThbs::exportEntries(YAML::Emitter& aEmitter) const {

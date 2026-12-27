@@ -6,11 +6,14 @@
 #include "common/retVal.h"
 
 #include <QDialog>
+#include <QImage>
+#include <QRgb>
 #include <QString>
 
 #include <cstdint>
 #include <memory>
 
+class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
@@ -33,13 +36,24 @@ class DisplayWindow;
 class ImageView;
 
 // Tools/Aim cameras: the camera's image while the display window shows the aiming pattern, to point the camera at each
-// of its two positions. The strip on top chooses the position. Real: the configuration's camera, its plugin opened
-// with its id and settings and started, captures continuously. Closing the dialog closes it. Simulation: the simulated
-// camera renders from the chosen position, whose pan and tilt are on the left. They change the experiment, File/Save
-// keeps them. If the display can't show the pattern any more, the dialog shows only why, and Close.
+// of its two positions. The strip on top chooses the position. Over the image, which is dark grey until there is one:
+// the lower edge of the direct calibration view band, the image centre, and the ghost, which is the mirror rim and the
+// screen's edges as the camera model images them from the position's target pose, see
+// Deflectometry::getAimingOverlay(). Real: the configuration's camera, its plugin opened with its id and settings and
+// started, captures continuously, and you turn the camera on each mount until the image matches the ghost. Closing
+// the dialog closes it. Simulation: the simulated camera renders from the chosen position, whose pan and tilt are on
+// the left. They change the experiment and move the ghost, File/Save keeps them. If the display can't show the
+// pattern any more, the dialog shows only why, and Close.
 class AimDialog final : public QDialog {
 private:
-    static constexpr double csTiltLimit = 89.9; // the camera frame needs a direction that isn't vertical
+    static constexpr double csTiltLimit       = 89.9; // the camera frame needs a direction that isn't vertical
+    static constexpr double csCentreArm       = 0.03; // of the centre's cross, in image heights or widths if less
+    static constexpr int    csPlaceholderGrey = 48;   // of the image while there is none
+    // Bright and saturated, so they show on the grey image. The band edge is dashed.
+    static constexpr QRgb   csBandColor       = qRgb(255, 140, 0);
+    static constexpr QRgb   csCentreColor     = qRgb(0, 190, 255);
+    static constexpr QRgb   csRimColor        = qRgb(255, 0, 255);
+    static constexpr QRgb   csScreenColor     = qRgb(0, 210, 0);
 
     ito::AddInManager&            mAddInManager;
     deflectometry::Deflectometry& mExperiment;
@@ -48,11 +62,14 @@ private:
     QComboBox*                    mPosition;
     QLabel*                       mStatus;
     ImageView*                    mImageView;
+    QCheckBox*                    mShowOverlay;
+    QLabel*                       mGhost; // what the ghost shows, or why there is none
     QDoubleSpinBox*               mPan          = nullptr; // simulation only
     QDoubleSpinBox*               mTilt         = nullptr;
     QLabel*                       mLocation     = nullptr;
     bool                          mPosesChanged = false;
     bool                          mFailed       = false;
+    bool                          mSizeWarned   = false; // real only: about an image not of the camera's resolution
     ito::AddInDataIO*             mGrabber      = nullptr; // real only: the camera's plugin instance, started
     std::unique_ptr<Capture>      mCapture;                // from it
 
@@ -82,6 +99,15 @@ private:
     uint32_t getPosition() const;
 
     void choosePosition();
+
+    // The overlay of the chosen position, for the image view and the ghost's note.
+    void updateOverlay();
+
+    // Dark grey, of the camera's resolution: the overlay shows on it while there is no image.
+    QImage makePlaceholder() const;
+
+    // Real: a captured image. Warns once if it isn't of the camera's resolution, the overlay is stretched then.
+    void showFrame(const QImage& aImage);
 
     // Simulation: the new pan or tilt of the chosen position, at its location.
     void changeDirection();

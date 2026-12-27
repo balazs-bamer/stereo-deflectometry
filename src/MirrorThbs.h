@@ -41,6 +41,13 @@ public:
 
     bool hasSurface() const { return mSurface.coefs().size() > 0; }
 
+    double getRadius() const { return mRadius; }
+
+    // aCount points on the edge of the aperture, in world coordinates, at the angles 2π·i / aCount from the mirror
+    // frame's X axis toward its Y axis. On the surface, if the mirror has one covering the whole edge, else in the x-y
+    // plane of the mirror frame, which lacks the sag of a curved mirror.
+    Locations3d getRim(uint32_t const aCount) const;
+
     void setCameraPositions(CameraPositions const& aCameraPositions) { mCameraPositions = aCameraPositions; }
     void setCamera(Camera * const aCamera) { mCamera = aCamera; }
 

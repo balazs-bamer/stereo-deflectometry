@@ -18,6 +18,8 @@
 
 #include <QApplication>
 #include <QByteArray>
+#include <QCheckBox>
+#include <QColor>
 #include <QComboBox>
 #include <QCursor>
 #include <QDialogButtonBox>
@@ -29,9 +31,12 @@
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QMetaObject>
+#include <QPointF>
+#include <QPolygonF>
 #include <QPushButton>
 #include <QScreen>
 #include <QSignalBlocker>
+#include <QSize>
 #include <QSizePolicy>
 #include <QSplitter>
 #include <QStatusBar>
@@ -64,6 +69,22 @@ Eigen::Vector3d getDirection(double aPan, double aTilt) {
     return Eigen::Vector3d(std::cos(tilt) * std::sin(pan), std::sin(tilt), std::cos(tilt) * std::cos(pan));
 }
 
+
+QPolygonF toPolygon(const deflectometry::Locations2d& aPoints) {
+    QPolygonF result;
+    result.reserve(aPoints.cols());
+    for (Eigen::Index i = 0; i < aPoints.cols(); ++i) {
+        result.append(QPointF(aPoints(0, i), aPoints(1, i)));
+    }
+    return result;
+}
+
+
+// A coloured square and the text, for the legend.
+QString getLegendEntry(QRgb aColor, const QString& aText) {
+    return QString("<span style=\"color:%1\">&#9632;</span>&nbsp;%2").arg(QColor(aColor).name(), aText);
+}
+
 } // namespace
 
 
@@ -75,7 +96,9 @@ AimDialog::AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflect
     , mError(new QLabel(this))
     , mPosition(new QComboBox(mBody))
     , mStatus(new QLabel(mBody))
-    , mImageView(new ImageView(mBody)) {
+    , mImageView(new ImageView(mBody))
+    , mShowOverlay(new QCheckBox("Outlines", mBody))
+    , mGhost(new QLabel(mBody)) {
     setWindowTitle("Aim cameras");
     resize(1200, 800);
 
@@ -93,7 +116,23 @@ AimDialog::AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflect
     controls->addWidget(new QLabel("Ratio", mBody));
     controls->addWidget(mImageView->getRatio());
     controls->addWidget(mImageView->getSize());
-    controls->addStretch(1);
+    controls->addSpacing(20);
+    controls->addWidget(mShowOverlay);
+    auto* legend = new QLabel(QString("%1&nbsp;&nbsp; %2&nbsp;&nbsp; %3&nbsp;&nbsp; %4")
+                                  .arg(getLegendEntry(csBandColor, "direct view band"),
+                                       getLegendEntry(csCentreColor, "image centre"),
+                                       getLegendEntry(csRimColor, "mirror rim"),
+                                       getLegendEntry(csScreenColor, "screen edges")),
+                              mBody);
+    legend->setTextFormat(Qt::RichText);
+    legend->setToolTip("The mirror rim and the screen edges are the ghost: where the camera model sees them from the "
+                       "position's target pose");
+    controls->addWidget(legend);
+    controls->addSpacing(20);
+    mGhost->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // like mStatus
+    controls->addWidget(mGhost, 1);
+    mShowOverlay->setChecked(true);
+    connect(mShowOverlay, &QCheckBox::toggled, this, [this](bool aShown) { mImageView->showOverlay(aShown); });
     auto* imagePanel  = new QWidget(mBody);
     auto* imageLayout = new QVBoxLayout(imagePanel);
     imageLayout->setContentsMargins(0, 0, 0, 0);
@@ -142,10 +181,12 @@ AimDialog::AimDialog(QWidget* aParent, ito::AddInManager& aAddInManager, deflect
     outer->addWidget(buttons);
 
     connect(mPosition, &QComboBox::currentIndexChanged, this, [this]() { choosePosition(); });
+    mImageView->setImage(makePlaceholder());
     if (mExperiment.isSimulation()) {
         choosePosition();
     }
     else {
+        updateOverlay();
         activate();
     }
 }
@@ -191,9 +232,12 @@ uint32_t AimDialog::getPosition() const {
 
 
 void AimDialog::choosePosition() {
+    updateOverlay();
     if (!mExperiment.isSimulation()) {
         if (mGrabber != nullptr) {
-            showResult(QString("Aim the camera at position %1").arg(getPosition() + 1), ito::retOk);
+            showResult(
+                QString("Aim the camera at position %1 until the image matches the ghost").arg(getPosition() + 1),
+                ito::retOk);
         }
         return;
     }
@@ -222,7 +266,82 @@ void AimDialog::changeDirection() {
     mExperiment.setCameraPosition(index, deflectometry::CoordinateTransform(
                                              location, getDirection(mPan->value(), mTilt->value())));
     mPosesChanged = true;
+    updateOverlay();
     render();
+}
+
+
+void AimDialog::updateOverlay() {
+    const uint32_t               position = getPosition();
+    deflectometry::AimingOverlay overlay;
+    try {
+        overlay = mExperiment.getAimingOverlay(position);
+    }
+    catch (const std::exception& exception) {
+        mImageView->setOverlay({}, QSize());
+        mGhost->setText(QString("No outlines: %1").arg(describeException(exception)));
+        mGhost->setToolTip(mGhost->text());
+        return;
+    }
+    const deflectometry::Camera& camera = mExperiment.getCamera();
+    const double                 width  = camera.getWidth();
+    const double                 height = camera.getHeight();
+    const double                 arm    = csCentreArm * std::min(width, height);
+    const QPointF                centre(overlay.mCentre.x(), overlay.mCentre.y());
+    QList<ImageView::OverlayLine> lines;
+    lines.append({QPolygonF({QPointF(0.0, overlay.mBandRow), QPointF(width, overlay.mBandRow)}), QColor(csBandColor),
+                  Qt::DashLine});
+    lines.append({QPolygonF({centre - QPointF(arm, 0.0), centre + QPointF(arm, 0.0)}), QColor(csCentreColor)});
+    lines.append({QPolygonF({centre - QPointF(0.0, arm), centre + QPointF(0.0, arm)}), QColor(csCentreColor)});
+    for (const deflectometry::Locations2d& piece : overlay.mMirrorRim) {
+        lines.append({toPolygon(piece), QColor(csRimColor)});
+    }
+    for (const deflectometry::Locations2d& piece : overlay.mScreenEdges) {
+        lines.append({toPolygon(piece), QColor(csScreenColor)});
+    }
+    mImageView->setOverlay(lines, QSize(static_cast<int>(camera.getWidth()), static_cast<int>(camera.getHeight())));
+
+    QString note;
+    switch (overlay.mGhostState) {
+    case deflectometry::GhostState::Shown:
+        note = overlay.mMirrorRim.empty() && overlay.mScreenEdges.empty()
+                   ? QString("The ghost of position %1 is outside the image").arg(position + 1)
+                   : QString("Ghost: position %1 as the model images it").arg(position + 1);
+        break;
+    case deflectometry::GhostState::NoTargetPose:
+        note = "No ghost: the configuration has no cameraPositions to aim at";
+        break;
+    case deflectometry::GhostState::NotCalibrated:
+        note = "No ghost: the camera has no calibration to project with";
+        break;
+    }
+    mGhost->setText(note);
+    mGhost->setToolTip(note);
+}
+
+
+QImage AimDialog::makePlaceholder() const {
+    const deflectometry::Camera& camera = mExperiment.getCamera();
+    QImage result(static_cast<int>(camera.getWidth()), static_cast<int>(camera.getHeight()), QImage::Format_Grayscale8);
+    result.fill(QColor(csPlaceholderGrey, csPlaceholderGrey, csPlaceholderGrey));
+    return result;
+}
+
+
+void AimDialog::showFrame(const QImage& aImage) {
+    const deflectometry::Camera& camera = mExperiment.getCamera();
+    const QSize expected(static_cast<int>(camera.getWidth()), static_cast<int>(camera.getHeight()));
+    if (aImage.size() != expected && !mSizeWarned) {
+        mSizeWarned = true;
+        showResult(QString("The camera delivers %1 x %2 pixels, the configuration says %3 x %4: the outlines are "
+                           "stretched to fit")
+                       .arg(aImage.width())
+                       .arg(aImage.height())
+                       .arg(expected.width())
+                       .arg(expected.height()),
+                   ito::retOk);
+    }
+    mImageView->setImage(aImage);
 }
 
 
@@ -232,15 +351,16 @@ void AimDialog::render() {
         image = mExperiment.captureSimulated(getPosition());
     }
     catch (const std::exception& exception) {
-        mImageView->clear();
+        mImageView->setImage(makePlaceholder());
         const QByteArray message = describeException(exception).toLatin1();
         showResult("Rendering failed", ito::RetVal(ito::retError, 0, message.constData()));
         return;
     }
     const QImage shown = toQImage(image, static_cast<int>(mExperiment.getCamera().getBitDepth()));
     if (shown.isNull()) {
-        mImageView->clear();
-        showResult(image.empty() ? "The simulated camera can't render images yet"
+        mImageView->setImage(makePlaceholder());
+        showResult(image.empty() ? "The simulated camera can't render images yet, the outlines show what the model "
+                                   "predicts"
                                  : "This image type can't be shown",
                    ito::retOk);
     }
@@ -268,14 +388,15 @@ void AimDialog::activate() {
         else {
             mGrabber = grabber;
             mCapture = std::make_unique<Capture>(
-                *mGrabber, true, [this](const QImage& aImage) { mImageView->setImage(aImage); },
+                *mGrabber, true, [this](const QImage& aImage) { showFrame(aImage); },
                 [this](const ito::RetVal& aError) { captureFailed(aError); });
             mCapture->setBits(getBits(*mGrabber));
         }
     }
     QApplication::restoreOverrideCursor();
     showResult(result.containsError() ? QString("%1 not active").arg(name)
-                                      : QString("%1 active, aim the camera at position %2")
+                                      : QString("%1 active, aim the camera at position %2 until the image matches "
+                                                "the ghost")
                                             .arg(name)
                                             .arg(getPosition() + 1),
                result);

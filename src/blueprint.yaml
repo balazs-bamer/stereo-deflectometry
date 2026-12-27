@@ -105,7 +105,7 @@ camera:
     spread:  # blur in the middle and at the long edge of the image, at the calibrated focus and f-stop
       middle:   0.002
       longEdge: 0.0025
-# only needed for initial simulations
+# Simulation: the poses the simulated camera captures from. Real, optional: the target poses to aim the camera at.
 cameraPositions:
   - location: [10, 0, 0] # in world coordinates, the entrance pupil centre: the camera location, simulated or real
     directionVector: [-1, 0, 0] # in world coordinates, vector showing the directionVector of the camera, roll is 0.

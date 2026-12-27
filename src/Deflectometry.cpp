@@ -106,20 +106,18 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
 
     YAML::Node const nodePos = aNode[csYamlKeyCameraPositions];
     if(nodePos) {
+        if(!nodePos.IsSequence() || nodePos.size() != gsCameraPositionCount) {
+            throw YAML::RepresentationException(nodePos.Mark(), "Invalid camera positions.");
+        }
+        else {} // nothing to do
+        for(uint32_t i = 0u; i < gsCameraPositionCount; ++i) {
+            mCameraPositions[i] = CoordinateTransform(nodePos[i]);
+        }
         if(mSimulation) {
-            if(!nodePos.IsSequence() || nodePos.size() != gsCameraPositionCount) {
-                throw YAML::RepresentationException(nodePos.Mark(), "Invalid camera positions.");
-            }
-            else {} // nothing to do
-            for(uint32_t i = 0u; i < gsCameraPositionCount; ++i) {
-                mCameraPositions[i] = CoordinateTransform(nodePos[i]);
-            }
             mMirrorFit->setCameraPositions(mCameraPositions);
-            mHasCameraPositions = true;
         }
-        else {
-            throw YAML::RepresentationException(nodePos.Mark(), "Camera position can't be set for real measurement.");
-        }
+        else {} // only the targets to aim at, the measurement estimates the real poses from the direct view
+        mHasCameraPositions = true;
     }
     else {} // nothing to do
 
@@ -252,12 +250,21 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
 
 void Deflectometry::setCameraPosition(uint32_t const aIndex, CoordinateTransform const& aPosition) {
     if(!mSimulation) {
-        throw std::logic_error("Deflectometry: camera positions exist only in simulation");
+        throw std::logic_error("Deflectometry: only simulation sets the camera positions");
     }
     else {} // nothing to do
     mCameraPositions.at(aIndex) = aPosition;
     mMirrorFit->setCameraPositions(mCameraPositions);
     mHasCameraPositions = true;
+}
+
+AimingOverlay Deflectometry::getAimingOverlay(uint32_t const aIndex) const {
+    constexpr uint32_t cRimPoints = 360u;
+    CoordinateTransform const& target    = mCameraPositions.at(aIndex);
+    auto const* const          reference = dynamic_cast<MirrorThbs const*>(mMirrorRef.get());
+    MirrorThbs const&          rimSource = (reference != nullptr && reference->hasSurface()) ? *reference : *mMirrorFit;
+    return computeAimingOverlay(*mCamera, *mDisplay, rimSource.getRim(cRimPoints),
+                                mHasCameraPositions ? &target : nullptr);
 }
 
 cv::Mat Deflectometry::captureSimulated(uint32_t const aIndex) {

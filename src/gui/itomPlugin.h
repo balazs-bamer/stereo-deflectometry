@@ -40,7 +40,7 @@ ito::RetVal callPlugin(ito::AddInBase& aPlugin, const char* aSlot, Args&&... aAr
     if (!QMetaObject::invokeMethod(&aPlugin, aSlot, std::forward<Args>(aArgs)...,
                                    Q_ARG(ItomSharedSemaphore*, locker.getSemaphore()))) {
         ito::RetVal result = ito::RetVal::format(ito::retError, 0, "Could not call %s of the plugin", aSlot);
-        Log::i(lt::guiE) << "callPlugin: " << std::string(result.errorMessage());
+        Log::i(lt::sysE) << "callPlugin: " << std::string(result.errorMessage());
         return result;
     }
     const bool inGuiThread = QThread::currentThread() == QCoreApplication::instance()->thread();
@@ -48,7 +48,7 @@ ito::RetVal callPlugin(ito::AddInBase& aPlugin, const char* aSlot, Args&&... aAr
                          : locker->wait(csPluginTimeout))) {
         if (!aPlugin.isAlive()) {
             ito::RetVal result = ito::RetVal::format(ito::retError, 0, "Timeout calling %s of the plugin", aSlot);
-            Log::i(lt::guiE) << "callPlugin: " << std::string(result.errorMessage());
+            Log::i(lt::sysE) << "callPlugin: " << std::string(result.errorMessage());
             return result;
         }
     }

@@ -262,6 +262,8 @@ add_library(deflectometryCore STATIC
     Types.h
     util/aimingPattern.h
     util/aimingPattern.cpp
+    util/aimingOverlay.h
+    util/aimingOverlay.cpp
     util/CoordinateTransform.h
     util/CoordinateTransform.cpp
     util/LinearAlgebra.h

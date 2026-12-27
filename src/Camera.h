@@ -142,6 +142,19 @@ public:
     // this is its lower bound.
     double getDiffractionSpread() const { return csAirySigmaFactor * mWavelength * mFstop; }
 
+    // The ratio of the image height, from the top, that sees the screen directly and never the mirror.
+    double getDirectCalibrationViewBand() const { return mDirectCalibrationViewBand; }
+
+    // Where the calibrated ray model images aPoint, given in camera coordinates, in continuous pixel coordinates: x
+    // along the columns, y along the rows, pixel (c, r) covering [c, c + 1) × [r, r + 1). The calibration polynomials
+    // take the sensor position (x, y) in mm from the image centre, x along the columns and y along the rows, which is
+    // (x / pixelSize + width / 2, y / pixelSize + height / 2) in pixel coordinates. Newton's method, from the image
+    // centre, finds the sensor position whose ray, from its entrance pupil crossing through its conjugate point,
+    // passes through aPoint. False if the camera isn't calibrated, aPoint isn't in front of the entrance pupil plane,
+    // or the iteration doesn't converge. Far outside the calibrated field the polynomials extrapolate, so a result
+    // there is only rough. Not thread safe, because PolynomApprox::eval() isn't.
+    bool project(Eigen::Vector3d const& aPoint, Eigen::Vector2d& aPixel) const;
+
     void exportEntries(YAML::Emitter& aEmitter) const override;
 
     void setTransform2world(CoordinateTransform const& aTransform) {
