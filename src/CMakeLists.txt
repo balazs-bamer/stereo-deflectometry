@@ -272,6 +272,8 @@ add_library(deflectometryCore STATIC
     util/NeumaierSum.h
     util/Progress.h
     util/Progress.cpp
+    util/ThreadPool.h
+    util/ThreadPool.cpp
     util/Timestamp.h
     util/Timestamp.cpp
     util/yamlHelpers.cpp

@@ -6,6 +6,7 @@
 # the top of their images. The reflections of the mirror cover 13.6 % of the screen for each camera.
 simulation: true
 wavelength: 0.00055  # 550 nm: the effective wavelength, the display white weighted by the camera's sensitivity
+threads: 0  # the computing threads, the calling one included, 0: one per core
 noise:
   seed: 0  # off
 phaseMeasure:

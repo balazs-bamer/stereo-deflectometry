@@ -54,6 +54,18 @@ Capture, decoding and the fit are still TODOs in the code. Where this file descr
   - The measurement never runs in the GUI thread. Widgets, the full-screen pattern window included, live there, and blocking calls into them from the GUI thread would deadlock. So library calls stay blocking and thread-agnostic, and all Qt marshalling stays in the front ends.
   - Pitfall: once the worker drives the display through blocking calls into the GUI thread, the GUI must keep processing events while it waits for the worker to stop.
   - Planned: cancellation checked per pattern, per fit iteration and per block of rendered rows, and RAII guards that blank the display and stop the cameras on cancel or error.
+- **Parallel loops on one `ThreadPool`** (`util/ThreadPool.h`), owned by `Deflectometry`, with the top-level `threads`.
+  - A loop is a body and a chunk size. The workers and the calling thread take chunks one at a time from an atomic counter, so cheap chunks (pixels that miss the mirror) and expensive ones (Newton iterations, vignetted bundles) balance out. `PerThread` holds scratch memory per thread, a cache line apart.
+  - Results don't depend on the thread count. Chunk boundaries depend only on the chunk size, each chunk seeds its own random generator, and partial sums are kept per chunk and added up in chunk order. So one thread and many give bit-identical images and fits, and tests can run on one thread.
+  - Progress and cancellation as in `run()`. Every thread checks for cancellation before each chunk. Only the calling thread reports progress, so it never goes back. The first exception, `Cancelled` included, stops the loop and comes back to the caller.
+  - One loop at a time. A nested loop, or one from a second thread, runs serially in its own thread. So nesting can't deadlock, and the aiming preview doesn't wait for a running fit.
+  - The code the chunks call must be thread safe. `PolynomApprox::eval()` keeps its scratch memory `thread_local`. G+Smo's spline evaluation should only read, because `gsHTensorBasis` adds levels to its `mutable` bases only for levels it lacks. ThreadSanitizer is to confirm this once a loop calls it.
+  - Rejected:
+    - a fixed range per thread: it balances badly, and passes on neither exceptions nor progress;
+    - oneTBB: its default partitioner chooses chunk boundaries at run time, and it would be a new dependency for the public build;
+    - OpenMP: exceptions must not leave a parallel region, idle threads spin, and G+Smo is built without it;
+    - `std::execution::par`: no control over chunks or cancellation;
+    - Qt's thread pool: it would put Qt into the core library.
 - **Frames.**
   - World: the display's frame (`Display.h`). The origin is the screen centre, +x points right, +y down, +z into the screen. The screen is the one rigid object that every measurement refers to.
   - Camera: the OpenCV convention (X image right, Y image down, Z along the optical axis). The origin is the entrance pupil centre, simulated or real, calibrated or not.
@@ -115,6 +127,7 @@ PhaseMeasure                  fringe sequence and decoding into a PhaseMap per c
 ├── PhaseMeasure7             (private)
 └── PhaseMeasureDual          (private) two fringe frequencies
 Observer, ProgressScope, Cancelled    progress and cancellation
+ThreadPool, PerThread         parallel loops in chunks, scratch memory per thread
 CoordinateTransform           location and direction
 PolynomApprox                 every calibrated function
 ```
@@ -292,6 +305,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | --- | --- | --- |
 | `simulation` | `Deflectometry::mSimulation` | One file format for both modes. It selects the simulated or the real camera and display; the reconstruction is the same. |
 | `wavelength` | `Deflectometry::mWavelength` → `Device::mWavelength` | The effective wavelength in mm, 0.00055 (550 nm) in the files: the display white weighted by the camera's sensitivity. Required. Top level, because camera and display must use the same one. It sets the diffraction blur, σ ≈ 0.42·λ·N, the wavelength the simulated lens is traced at, and later the cover glass's refraction. 50 nm off changes σ by 9 %, about the accuracy `spread` needs. |
+| `threads` | `Deflectometry::mThreadCount` → `ThreadPool` | Optional. The threads for the parallel loops, the calling one included. 0 or missing is one per core. Written back as read, so 0 stays 0 and the file suits any computer. Fewer threads keep a core free for the GUI, and 1 runs everything in the calling thread. The results are the same for any count. At most 1024, to catch typing errors. |
 | `noise/seed` | `Noise::mSeed` | Reproducible noise, so a changed result comes from a changed code or file. 0 turns it off. |
 | `phaseMeasure/type` | `Deflectometry::mPhaseMeasure` | 3 is public. N-step shifting is blind to harmonics up to N−2: 3 steps see the 2nd harmonic of a nonlinear response, 7 steps suppress up to the 5th. More frames cost little time, but give drift more chance. |
 | `phaseMeasure/dual` | `PhaseMeasureDual::mFrequencies`, `mPhaseShiftCounts` | Two fringe frequencies unwrap the phase: the coarse one picks the period, the fine one gives the precision. Whole periods over the screen make scattered light the same in every phase step, so it cancels. |

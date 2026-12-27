@@ -4,7 +4,7 @@
 // identical. Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if a check
 // fails. A file whose name starts with "fail" holds a mistake on purpose, so reading it must be rejected with a
 // YAML::RepresentationException, and nothing is written then. Separate tests check that Deflectometry rejects a
-// missing or wrong wavelength, a missing or wrong real camera plugin or settings, a missing or wrong real display
+// missing or wrong wavelength, a wrong thread count, a missing or wrong real camera plugin or settings, a missing or wrong real display
 // monitor, a calibration node without its date, and a missing or wrong display whiteLuminance, camera
 // quantumEfficiency, responsivity or lensTransmission, and that it writes the camera settings and the display monitor
 // back as read. Others check the simulated camera's light, with the responsivity derived and given, and that a signal
@@ -26,6 +26,7 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 
@@ -235,6 +236,39 @@ TEST(DeflectometryWavelength, IsRequiredAndVisible) {
   for(std::string const wrong : {"0", "-0.00055", ".nan", ".inf", "0.0003", "0.0008"}) {
     YAML::Node node = YAML::Clone(original);
     node["wavelength"] = wrong;
+    EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << wrong;
+  }
+}
+
+// The top-level threads is optional, 0 if missing, which is one per core, and at most Deflectometry::csThreadCountMax.
+// It is written back as read, 0 included, so the file suits any computer.
+TEST(DeflectometryThreads, IsOptionalAndWrittenBackAsRead) {
+  YAML::Node const original =
+      YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / "idealRealPhase3ThbSpline.yaml").string());
+  uint32_t const cores = std::max(1u, std::thread::hardware_concurrency());
+  auto const written = [](deflectometry::Deflectometry const& aExperiment) {
+    YAML::Emitter emitter;
+    aExperiment.exportTo(emitter);
+    EXPECT_TRUE(emitter.good()) << emitter.GetLastError();
+    return YAML::Load(emitter.c_str())["threads"];
+  };
+  for(uint32_t const given : {0u, 1u, 3u}) {
+    YAML::Node node = YAML::Clone(original);
+    node["threads"] = given;
+    deflectometry::Deflectometry const experiment(node);
+    EXPECT_EQ(experiment.getThreadPool().getThreadCount(), given == 0u ? cores : given) << given;
+    YAML::Node const threads = written(experiment);
+    ASSERT_TRUE(threads && threads.IsScalar()) << given;
+    EXPECT_EQ(threads.as<uint32_t>(), given);
+  }
+  YAML::Node missing = YAML::Clone(original);
+  missing.remove("threads");
+  deflectometry::Deflectometry const experiment(missing);
+  EXPECT_EQ(experiment.getThreadPool().getThreadCount(), cores);
+  EXPECT_EQ(written(experiment).as<uint32_t>(1u), 0u);
+  for(std::string const wrong : {"-1", "1.5", "x", "1025", "4294967296", "[1]", "{a: 1}"}) {
+    YAML::Node node = YAML::Clone(original);
+    node["threads"] = YAML::Load(wrong);
     EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << wrong;
   }
 }

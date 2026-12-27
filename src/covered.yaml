@@ -1,6 +1,7 @@
 # d - from data sheet, s - setting, c - calibration
 simulation: true 
 wavelength: 0.00055                  # 0d
+threads: 0                           # 0s
 noise:
   seed: 12345   
 phaseMeasure:

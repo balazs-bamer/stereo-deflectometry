@@ -35,6 +35,18 @@ Deflectometry::Deflectometry(YAML::Node const& aNode) {
     }
     else {} // nothing to do
 
+    YAML::Node const nodeThreads = aNode[csYamlKeyThreads];
+    if(nodeThreads) {
+        mThreadCount = nodeThreads.as<uint32_t>();  // rejects negative numbers too
+        if(mThreadCount > csThreadCountMax) {
+            throw YAML::RepresentationException(nodeThreads.Mark(), std::format(
+                "threads: at most {}, 0 means one per core", csThreadCountMax));
+        }
+        else {} // nothing to do
+    }
+    else {} // nothing to do, one per core
+    mThreadPool = std::make_unique<ThreadPool>(mThreadCount);
+
     auto const nodeNoise = YAML::requireKey(aNode, csYamlKeyNoise);
     mNoise = std::make_unique<Noise>(nodeNoise);
 
@@ -208,6 +220,7 @@ void Deflectometry::exportTo(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::BeginMap
              << YAML::Key << csYamlKeySimulation << YAML::Value << mSimulation
              << YAML::Key << csYamlKeyWavelength << YAML::Value << YAML::exactPrecision() << mWavelength
+             << YAML::Key << csYamlKeyThreads << YAML::Value << mThreadCount
              << YAML::Key << csYamlKeyNoise << YAML::Value;
     mNoise->exportTo(aEmitter);
     aEmitter << YAML::Key << csYamlKeyPhaseMeasure << YAML::Value << YAML::BeginMap

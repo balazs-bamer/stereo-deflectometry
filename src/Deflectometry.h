@@ -8,6 +8,7 @@
 #include "PhaseMeasure.h"
 #include "util/aimingOverlay.h"
 #include "util/Progress.h"
+#include "util/ThreadPool.h"
 
 #include <memory>
 
@@ -23,8 +24,12 @@ private:
     // fringes, from display black to white, must span at least csSignalSwingMin.
     static constexpr double csSignalPeakMax          = 0.95;
     static constexpr double csSignalSwingMin         = 0.3;
+    // The most threads a file may ask for. The computations are CPU bound, so more threads than cores only add
+    // overhead. The limit catches typing errors, before the system runs out of threads.
+    static constexpr uint32_t csThreadCountMax       = 1024u;
     static constexpr char csYamlKeySimulation[]      = "simulation";
     static constexpr char csYamlKeyWavelength[]      = "wavelength";
+    static constexpr char csYamlKeyThreads[]         = "threads";
     static constexpr char csYamlKeyNoise[]           = "noise";
     static constexpr char csYamlKeyPhaseMeasure[]    = "phaseMeasure";
     static constexpr char csYamlKeyType[]            = "type";
@@ -43,6 +48,11 @@ private:
     static constexpr char csYamlKeyFit[]             = "fit";
     static constexpr char csYamlKeyDisplay[]         = "display";
 
+    // The threads for the parallel loops, the calling one included, as read: 0 is one per core, and is written back
+    // as 0, so the file suits any computer. Optional, 0 if missing.
+    uint32_t                                mThreadCount = 0u;
+    // Declared before the objects that may run loops on it, so it outlives them.
+    std::unique_ptr<ThreadPool>             mThreadPool;
     std::unique_ptr<Noise>                  mNoise;
     std::unique_ptr<Display>                mDisplay;
     std::unique_ptr<PhaseMeasure>           mPhaseMeasure;
@@ -77,6 +87,9 @@ public:
     void run(Observer& aObserver);
 
     bool           isSimulation() const { return mSimulation; }
+    // The pool for every parallel loop of the experiment, with the threads the file asks for. It isn't part of the
+    // experiment's state, and is thread safe, so const methods may run loops on it too.
+    ThreadPool&    getThreadPool() const { return *mThreadPool; }
     Display&       getDisplay()         { return *mDisplay; }
     Display const& getDisplay()   const { return *mDisplay; }
     Camera const&  getCamera()    const { return *mCamera; }
