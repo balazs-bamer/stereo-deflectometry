@@ -146,6 +146,10 @@ display:
   settleTime: 0.1                      # 0s
   contrast: 50                         # 0c
   brightness: 100                      # 0c
+  whiteLuminance: 400                  # 0d
+  monitor:
+    model:                             # 0s
+    connector: DP-5                    # 0s
   simulated:  
     blackLevel: 0.0006                 # 0s
     coverThickness: 0.9                # 0s
