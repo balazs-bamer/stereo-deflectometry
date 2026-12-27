@@ -16,10 +16,10 @@ phaseMeasure:
     - frequency: 11
       phaseShiftCount: 7
 camera:
-  resolution: [2448, 2048]  # 5 MP 2/3" industrial sensor, like the Sony IMX264
+  resolution: [3840, 2160]  # 8.3 MP 1/1.2" sensor, like the Sony IMX585
   pixelSize: 0.0029
   bitDepth: 12
-  directCalibrationViewBand: 0.3  # the mirror starts at 33.1 % of the image height, the screen's bottom edge is at 12.5-26.9 %
+  directCalibrationViewBand: 0.3  # the mirror starts at 30.9 % of the image height, the screen's bottom edge is at 5.1-26.5 %
   fStop: 8  # the f-stop of the calibration and the experiment.
   exposure: 0.1  # exposure time in seconds, here 6 display refresh periods at 60 Hz, display white gives about 0.74 of full scale. Only simulation uses it, for real only documentation.
   gain: 0  # analog gain in dB, 0 is the camera's base gain. Only simulation uses it, for real only documentation.
@@ -35,7 +35,7 @@ camera:
       rrmsError: 0
     frontFromSensor: 29.8555515  # front lens vertex from the sensor: focuses at conjugatePointZ, paraxially at the wavelength
     openFstop: 3.45  # the f-stop of the fully open lens, at the stop radius below. fStop closes the stop from it.
-    # The Tessar of the blueprint scaled to f = 24.83 mm: 25 degrees diagonal field of view on this sensor, f/3.45.
+    # The Tessar of the blueprint scaled to f = 24.83 mm: 28.9 degrees diagonal field of view on this sensor, f/3.45.
     # The last thickness is its back focal distance, as in the blueprint. The entrance pupil is 4.92 mm behind
     # the front vertex, 24.94 mm in front of the sensor.
     lens:
@@ -58,44 +58,44 @@ camera:
     vignetting:
       outer:
         degrees: [0, 0]
-        xMins: [-4.2228, -3.5328]
-        spanOriginals: [8.4456, 7.0656]
+        xMins: [-5.568, -3.132]
+        spanOriginals: [11.136, 6.264]
         coefficients: [1]
         rrmsError: 0
       inner:
         degrees: [0, 0]
-        xMins: [-4.2228, -3.5328]
-        spanOriginals: [8.4456, 7.0656]
+        xMins: [-5.568, -3.132]
+        spanOriginals: [11.136, 6.264]
         coefficients: [1]
         rrmsError: 0
     entrancePupilX:  # every ray through the entrance pupil centre
       degrees: [0, 0]
-      xMins: [-4.2228, -3.5328]
-      spanOriginals: [8.4456, 7.0656]
+      xMins: [-5.568, -3.132]
+      spanOriginals: [11.136, 6.264]
       coefficients: [0]
       rrmsError: 0
     entrancePupilY:
       degrees: [0, 0]
-      xMins: [-4.2228, -3.5328]
-      spanOriginals: [8.4456, 7.0656]
+      xMins: [-5.568, -3.132]
+      spanOriginals: [11.136, 6.264]
       coefficients: [0]
       rrmsError: 0
     conjugatePointX:  # the sensor point magnified by 1 / 0.050884, without distortion
       degrees: [1, 0]
-      xMins: [-4.2228, -3.5328]
-      spanOriginals: [8.4456, 7.0656]
-      coefficients: [0, 82.989572614]
+      xMins: [-5.568, -3.132]
+      spanOriginals: [11.136, 6.264]
+      coefficients: [0, 109.426432773]
       rrmsError: 0
     conjugatePointY:
       degrees: [0, 1]
-      xMins: [-4.2228, -3.5328]
-      spanOriginals: [8.4456, 7.0656]
-      coefficients: [0, 69.429184932]
+      xMins: [-5.568, -3.132]
+      spanOriginals: [11.136, 6.264]
+      coefficients: [0, 61.552368435]
       rrmsError: 0
     conjugatePointZ:  # along the optical axis from the entrance pupil: focused on the mirror, the pupil-mirror distance 513.9
       degrees: [0, 0]
-      xMins: [-4.2228, -3.5328]
-      spanOriginals: [8.4456, 7.0656]
+      xMins: [-5.568, -3.132]
+      spanOriginals: [11.136, 6.264]
       coefficients: [513.9]
       rrmsError: 0
     spread:  # blur in the middle and at the long edge of the image

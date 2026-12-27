@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <yaml-cpp/yaml.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <numbers>
@@ -23,14 +24,14 @@ namespace {
 namespace fs = std::filesystem;
 
 // The test files' layout and camera.
-constexpr double cWidth        = 2448.;
-constexpr double cHeight       = 2048.;
+constexpr double cWidth        = 3840.;
+constexpr double cHeight       = 2160.;
 constexpr double cPixelSize    = 0.0029;
 constexpr double cBand         = 0.3;
-constexpr double cDomainX      = 4.2228;        // the half span of the calibration polynomials' sensor x
-constexpr double cDomainY      = 3.5328;
-constexpr double cConjugateX   = 82.989572614;  // conjugatePointX at the domain's edge
-constexpr double cConjugateY   = 69.429184932;
+constexpr double cDomainX      = 5.568;          // the half span of the calibration polynomials' sensor x
+constexpr double cDomainY      = 3.132;
+constexpr double cConjugateX   = 109.426432773;  // conjugatePointX at the domain's edge
+constexpr double cConjugateY   = 61.552368435;
 constexpr double cConjugateZ   = 513.9;
 constexpr double cScreenRight  = 1920. * 0.4845 / 2.;
 constexpr double cScreenBottom = 1080. * 0.4845 / 2.;
@@ -121,8 +122,9 @@ TEST(CameraProject, InvertsTheRayModel) {
   }
 }
 
-// The band edge and the centre. The rim has the reference paraboloid's sag. The cameras see only the screen's bottom
-// edge, inside the band: each traced point is on it.
+// The band edge and the centre. The rim has the reference paraboloid's sag. In the image the cameras see only the
+// screen's bottom edge, inside the band; a side edge comes only into the margin outside the image. Each traced point
+// is on the screen's boundary.
 TEST(AimingOverlay, SimulationGhostIsThePinholeProjection) {
   YAML::Node const root = load("idealSimulationPhase3ThbSpline.yaml");
   deflectometry::Deflectometry const experiment(root);
@@ -146,10 +148,14 @@ TEST(AimingOverlay, SimulationGhostIsThePinholeProjection) {
                                                           (line(1, i) - cHeight / 2.) * cPixelSize / cImageDistance, 1.);
         Eigen::Vector3d const origin = camera.getForwardLocation();
         Eigen::Vector3d const onScreen = origin - direction * (origin.z() / direction.z());
-        EXPECT_NEAR(onScreen.y(), cScreenBottom, 1e-6) << i;
         EXPECT_LE(std::abs(onScreen.x()), cScreenRight + 1e-6) << i;
+        EXPECT_LE(std::abs(onScreen.y()), cScreenBottom + 1e-6) << i;
+        double const offBottom = std::abs(onScreen.y() - cScreenBottom);
+        double const offSide   = std::abs(std::abs(onScreen.x()) - cScreenRight);
+        EXPECT_LE(std::min(offBottom, offSide), 1e-6) << i;
         if(line(0, i) >= 0. && line(0, i) <= cWidth && line(1, i) >= 0. && line(1, i) <= cHeight) {
           ++inside;
+          EXPECT_NEAR(onScreen.y(), cScreenBottom, 1e-6) << i;
           EXPECT_LT(line(1, i), overlay.mBandRow) << i;
         }
         else {} // nothing to do
