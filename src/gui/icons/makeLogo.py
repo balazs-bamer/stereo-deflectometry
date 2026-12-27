@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Draws the stereo deflectometry logo as SVG: the Zernike polynomial of OSA/ANSI index 3 (n = 2, m = -2, oblique
 # astigmatism, sqrt(6) rho^2 sin 2 theta) as a horizontal saddle on the unit disk in perspective, and a ray reflected
-# off it near the middle. The reflection is traced on the surface, and the hit point is a little off the saddle
-# point, so the tilted normal makes the ray slightly asymmetric.
+# off it. The ray is drawn in the picture: it touches the surface below the saddle point, where the drawn surface
+# normal leans a little, and its two legs mirror each other about that normal.
 # Usage: makeLogo.py output.svg [key=value ...], see P below.
 #   makeLogo.py logo.svg                         the logo
 #   makeLogo.py logo-small.svg small=1 rayWidth=12  for icons of 48 pixels and less: no mesh lines, a thicker ray
@@ -12,9 +12,12 @@ import sys
 import numpy as np
 
 # key=value arguments after the file name override these.
-# Angles in degrees. The hit point is in radii, right and away from the viewer.
-P = dict(amplitude=0.42, elevation=34., azimuth=-30., distance=4.2, beta=52., phi=18., hitRight=0.18,
-         hitFront=0., rayWidth=10., inLength=1.65, outLength=1.35, mesh=1., small=0.)
+# Angles in degrees. hitDown: where the ray touches, from the saddle point (0) down to the lowest point of the
+# smallest mesh circle (1), in the picture. inAngle: the incoming leg's descent below the horizontal, in the picture.
+# rayLength: the bouncing leg's length up to the arrow tip, relative to the drawn disk's width. inRatio: the incoming
+# leg's length relative to the bouncing one's.
+P = dict(amplitude=0.42, elevation=34., azimuth=-30., distance=4.2, hitDown=0.5, inAngle=64., rayLength=0.67,
+         inRatio=0.75, rayWidth=10., mesh=1., small=0.)
 for arg in sys.argv[2:]:
     key, value = arg.split('=')
     P[key] = float(value)
@@ -107,40 +110,48 @@ def collect():
         pts.append(project([x, y, height(x, y)])[0])
     return pts
 
-# The ray: in a vertical plane turned a little out of the picture plane, descending at BETA, hitting a point a little
-# off the saddle point, where the normal tilts.
-BETA = np.radians(P['beta'])
-PHI = np.radians(P['phi'])
-hitXY = np.array([P['hitRight'], P['hitFront']]) @ np.array([right[:2], forward[:2]])
-hit = np.array([hitXY[0], hitXY[1], height(*hitXY)])
-horizontal = np.cos(PHI) * right + np.sin(PHI) * forward
-dIn = np.cos(BETA) * horizontal - np.sin(BETA) * up
-nHit = normal(hit[0], hit[1])
-dOut = dIn - 2. * (dIn @ nHit) * nHit
-start = hit - P['inLength'] * dIn
-end = hit + P['outLength'] * dOut
+# The ray, in the picture plane (projected coordinates, y up). It touches straight below the saddle point, hitDown of
+# the way to the lowest point of the smallest mesh circle. The drawn normal there is the projection of the surface
+# normal of the surface point drawn at the touch point. The incoming leg descends at inAngle to the right, and the
+# bouncing leg is its mirror image about the drawn normal, so the picture obeys the law of reflection.
+def surfacePoint(x, y):
+    return np.array([x, y, height(x, y)])
 
-# Occlusion check of the ray: no surface point between the eye and the ray points.
-def occluded(p):
-    d = p - eye
-    for s in np.linspace(0.02, 0.995, 400):
-        q = eye + s * d
-        if q[0] ** 2 + q[1] ** 2 <= 1. and q[2] < height(q[0], q[1]):
-            return True
-    return False
-
-hidden = [s for s in np.linspace(0., 1., 60) if occluded(start + s * (hit - start)) or occluded(hit + s * (end - hit))]
-if hidden:
-    print('warning: ray partly hidden', len(hidden), file=sys.stderr)
+saddle2 = project(surfacePoint(0., 0.))[0]
+ring2 = [project(surfacePoint(0.25 * np.cos(t), 0.25 * np.sin(t)))[0] for t in np.linspace(0., 2. * np.pi, 1441)]
+ringBottom2 = min(ring2, key=lambda p: p[1])
+hit2 = np.array([saddle2[0], saddle2[1] + P['hitDown'] * (ringBottom2[1] - saddle2[1])])
+xy = np.zeros(2)  # the surface point drawn at hit2, by Newton's method on the projection
+for _ in range(50):
+    miss = project(surfacePoint(*xy))[0] - hit2
+    if np.linalg.norm(miss) < 1e-13:
+        break
+    jacobian = np.empty((2, 2))
+    for k in range(2):
+        step = np.zeros(2)
+        step[k] = 1e-6
+        jacobian[:, k] = (project(surfacePoint(*(xy + step)))[0] - project(surfacePoint(*(xy - step)))[0]) / 2e-6
+    xy -= np.linalg.solve(jacobian, miss)
+hit = surfacePoint(*xy)
+normal2 = project(hit + 1e-4 * normal(*xy))[0] - hit2
+normal2 /= np.linalg.norm(normal2)
+inAngle = np.radians(P['inAngle'])
+dIn2 = np.array([np.cos(inAngle), -np.sin(inAngle)])
+dOut2 = dIn2 - 2. * (dIn2 @ normal2) * normal2
+rim2 = np.array(collect())
+length = P['rayLength'] * (rim2[:, 0].max() - rim2[:, 0].min())
+start2 = hit2 - P['inRatio'] * length * dIn2
+end2 = hit2 + length * dOut2
 
 small = P['small'] > 0.
 
-allPts = collect() + [project(start)[0], project(end)[0]]
-allPts = np.array(allPts)
+# The touch point is in the horizontal middle of the picture, and the picture's height is centred.
+allPts = np.vstack([rim2, start2, end2])
 lo, hi = allPts.min(axis=0), allPts.max(axis=0)
+halfWidth = np.max(np.abs(allPts[:, 0] - hit2[0]))
 margin = 0.07 if not small else 0.04
-scale = (1. - 2. * margin) * SIZE / max(hi - lo)
-centre = (lo + hi) / 2.
+scale = (1. - 2. * margin) * SIZE / max(2. * halfWidth, hi[1] - lo[1])
+centre = np.array([hit2[0], (lo[1] + hi[1]) / 2.])
 
 UNIT = 10  # SVG user units per pixel of SIZE, so the coordinates are integers
 
@@ -201,9 +212,8 @@ out.append('  </g>')
 
 
 # The ray with an arrowhead, dark outline under amber.
-s2, h2, e2 = toSvg(project(start)[0]), toSvg(project(hit)[0]), toSvg(project(end)[0])
-tangent = e2 - toSvg(project(hit + (P['outLength'] - 0.05) * dOut)[0])
-tangent /= np.linalg.norm(tangent)
+s2, h2, e2 = toSvg(start2), toSvg(hit2), toSvg(end2)
+tangent = np.array([dOut2[0], -dOut2[1]])  # SVG y points down
 side = np.array([-tangent[1], tangent[0]])
 width = UNIT * (2.5 * P['rayWidth'] if small else P['rayWidth'])
 headLength, headWidth = (3.0 * width, 2.4 * width)
@@ -224,4 +234,6 @@ out.append('</svg>')
 
 with open(sys.argv[1], 'w') as f:
     f.write('\n'.join(out) + '\n')
-print('in', np.round(dIn, 3), 'out', np.round(dOut, 3), 'normal', np.round(nHit, 3), 'hit', np.round(hit, 3))
+lean = np.degrees(np.arctan2(normal2[0], normal2[1]))
+print('touch point %s on the surface, drawn normal leaning %.1f degrees %s, bouncing leg rising %.1f degrees'
+      % (np.round(hit, 3), abs(lean), 'right' if lean > 0 else 'left', np.degrees(np.arctan2(dOut2[1], dOut2[0]))))
