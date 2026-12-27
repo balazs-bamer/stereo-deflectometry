@@ -6,10 +6,13 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <latch>
 #include <random>
+#include <thread>
 #include <vector>
 
 
@@ -158,4 +161,59 @@ TEST(PolynomApproxEval, FourVariables) {
                                     PolynomApprox::Var(s.mX[2], 1u), PolynomApprox::Var(s.mX[3], 1u)});
   EXPECT_LT(maxRelativeError(approx, s, f), cTolerance);
   EXPECT_LT(approx.getRrmsError(), cTolerance);
+}
+
+// Several threads evaluate the same objects at once. Each thread takes them in turn, so its scratch serves
+// objects with different variable counts and degrees one after the other. Every thread does the same
+// arithmetic as the serial reference, so the results must match it exactly.
+TEST(PolynomApproxEval, ConcurrentEvaluationMatchesSerial) {
+  Function const f = [](std::vector<double> const& p) {
+    double result = 1.0;
+    for(size_t v = 0u; v < p.size(); ++v) {
+      result += std::sin(1.0 + v + p[v]) * (1.0 + 0.1 * v * p[0]);
+    }
+    return result;
+  };
+  using Var = PolynomApprox::Var;
+  auto const s1 = makeSamples(1u, f);
+  auto const s2 = makeSamples(2u, f);
+  auto const s3 = makeSamples(3u, f);
+  auto const s4 = makeSamples(4u, f);
+  std::vector<PolynomApprox> const approxes{  // the largest first, then smaller and larger ones mixed
+    PolynomApprox(s4.mY, {Var(s4.mX[0], 2u), Var(s4.mX[1], 5u), Var(s4.mX[2], 1u), Var(s4.mX[3], 3u)}),
+    PolynomApprox(s1.mY, {Var(s1.mX[0], 6u)}),
+    PolynomApprox(s3.mY, {Var(s3.mX[0], 1u), Var(s3.mX[1], 2u), Var(s3.mX[2], 7u)}),
+    PolynomApprox(s2.mY, {Var(s2.mX[0], 3u), Var(s2.mX[1], 4u)}),
+  };
+  std::vector<std::vector<std::vector<double>>> points;  // per object
+  std::vector<std::vector<double>> expected;
+  for(auto const& approx : approxes) {
+    points.push_back(makePoints(approx.getVariableCount(), 200u, 13u));
+    expected.emplace_back();
+    for(auto const& point : points.back()) {
+      expected.back().push_back(approx.eval(point));
+    }
+  }
+
+  constexpr uint32_t cThreadCount = 8u;
+  constexpr uint32_t cRounds      = 20u;
+  std::atomic<uint32_t> mismatches = 0u;
+  std::latch start(cThreadCount);
+  std::vector<std::jthread> threads;
+  for(uint32_t t = 0u; t < cThreadCount; ++t) {
+    threads.emplace_back([&]() {
+      start.arrive_and_wait();  // all of them evaluate at the same time
+      uint32_t local = 0u;
+      for(uint32_t round = 0u; round < cRounds; ++round) {
+        for(size_t i = 0u; i < 200u; ++i) {
+          for(size_t k = 0u; k < approxes.size(); ++k) {
+            local += (approxes[k].eval(points[k][i]) != expected[k][i]);
+          }
+        }
+      }
+      mismatches += local;
+    });
+  }
+  threads.clear();  // joins them
+  EXPECT_EQ(mismatches, 0u);
 }

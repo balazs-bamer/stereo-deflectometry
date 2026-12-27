@@ -148,8 +148,11 @@ private:
   Eigen::VectorXd                  mCoefficients;
   double                           mRrmsError;    // https://stats.stackexchange.com/questions/413209/is-there-something-like-a-root-mean-square-relative-error-rmsre-or-what-is-t
 
-  mutable std::vector<uint32_t>            mActualExponents;        // Just to avoid re-allocating it for each evaluation.
-  mutable std::vector<std::vector<double>> mActualPowers;           // Just to avoid re-allocating it for each evaluation.
+  // Scratch for eval(), just to avoid re-allocating it for each evaluation. Each thread has its own copy,
+  // shared by all the objects, so eval() is thread safe. eval() grows them on entry to fit the object at
+  // hand and never shrinks them, so after the first calls in a thread nothing allocates.
+  static thread_local std::vector<uint32_t>            sActualExponents;
+  static thread_local std::vector<std::vector<double>> sActualPowers;
 
 public:
   PolynomApprox() : mTotalCoeffCount(0u), mVariableCount(0u) {}

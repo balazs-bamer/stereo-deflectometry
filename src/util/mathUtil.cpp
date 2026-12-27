@@ -10,6 +10,9 @@ double signum(double const aValue) {
   return std::copysign(1.0f, aValue);
 }
 
+thread_local std::vector<uint32_t>            PolynomApprox::sActualExponents;
+thread_local std::vector<std::vector<double>> PolynomApprox::sActualPowers;
+
 PolynomApprox::PolynomApprox(uint32_t const aSampleCount, double const * const aSamplesY, std::initializer_list<PolynomApprox::Var> aVarsX) {
   mTotalCoeffCount = 1u;
   for(auto &var : aVarsX) {
@@ -49,11 +52,6 @@ PolynomApprox::PolynomApprox(uint32_t const aSampleCount, double const * const a
   }
   Eigen::VectorXd y = Eigen::VectorXd::Map(aSamplesY, aSampleCount);
   mCoefficients = vandermonde.bdcSvd<Eigen::ComputeThinU | Eigen::ComputeThinV>().solve(y);  // most accurate method according to https://eigen.tuxfamily.org/dox/group__LeastSquares.html
-
-  for(uint32_t i = 0u; i < mVariableCount; ++i) {
-    mActualExponents.push_back(0u);
-    mActualPowers.emplace_back(mDegrees[i] + 1u, 0.0);
-  }
 
   double diffs = 0.0;
   double desireds = 0.0;
@@ -116,8 +114,6 @@ PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u), mV
 
     for(auto const degree : mDegrees) {  // the derived fields, as in the fitting constructor
       mCumulativeCoeffCounts.push_back((degree + 1u) * (mCumulativeCoeffCounts.empty() ? 1u : mCumulativeCoeffCounts.back()));
-      mActualExponents.push_back(0u);
-      mActualPowers.emplace_back(degree + 1u, 0.0);
     }
     mCoefficients = Eigen::VectorXd::Map(coeffs.data(), coeffs.size());
     mTotalCoeffCount = coeffs.size();
@@ -138,8 +134,6 @@ PolynomApprox PolynomApprox::constant(uint32_t const aVariableCount, double cons
     result.mXmins.push_back(0.0);
     result.mSpanOriginals.push_back(1.0);
     result.mCumulativeCoeffCounts.push_back(1u);
-    result.mActualExponents.push_back(0u);
-    result.mActualPowers.emplace_back(1u, 0.0);
   }
   result.mCoefficients = Eigen::VectorXd::Constant(1, aValue);
   result.mRrmsError    = 0.0;
@@ -151,15 +145,24 @@ double PolynomApprox::eval(std::vector<double> const& aVariables) const {
     throw std::invalid_argument("eval: variable count mismatch.");
   }
   else {} // nothing to do
+  if(sActualPowers.size() < mVariableCount) {  // grows only, so the inner vectors keep their capacity
+    sActualPowers.resize(mVariableCount);
+    sActualExponents.resize(mVariableCount);
+  }
+  else {} // nothing to do
   double actualNormalized0 = 0.0;
   auto arg = aVariables.begin();
   for(uint32_t v = 0u; v < mVariableCount; ++v) {
     auto normalized = normalize(*arg, v);
-    auto& actualPowers = mActualPowers[v];
+    auto& actualPowers = sActualPowers[v];
     if(v == 0u) {
       actualNormalized0 = normalized;
     }
     else {
+      if(actualPowers.size() <= mDegrees[v]) {
+        actualPowers.resize(mDegrees[v] + 1u);
+      }
+      else {} // nothing to do
       double actual = 1.0;
       for(uint32_t e = 0u; e <= mDegrees[v]; ++e) {
         actualPowers[e] = actual;
@@ -170,21 +173,21 @@ double PolynomApprox::eval(std::vector<double> const& aVariables) const {
   }
   double result = 0.0;
   uint32_t degree0 = mDegrees[0];
-  std::fill(mActualExponents.begin(), mActualExponents.end(), 0u);
+  std::fill_n(sActualExponents.begin(), mVariableCount, 0u);  // the rest may belong to a larger object's last call
   for(uint32_t i = 0u; i < mTotalCoeffCount; i += degree0 + 1u) {
     double rest = 1.0;
     for(uint32_t v = 1u; v < mVariableCount; ++v) {
-      rest *= mActualPowers[v][mActualExponents[v]];
+      rest *= sActualPowers[v][sActualExponents[v]];
     }
     result += rest * eval(actualNormalized0, i);
     // Next block of coefficients: as in the fitting constructor, the second variable's exponent runs
     // fastest, then the third one's and so on. The first variable is handled inside the block by Horner.
     for(uint32_t v = 1u; v < mVariableCount; ++v) {
-      if(++mActualExponents[v] <= mDegrees[v]) {
+      if(++sActualExponents[v] <= mDegrees[v]) {
         break;
       }
       else {
-        mActualExponents[v] = 0u;
+        sActualExponents[v] = 0u;
       }
     }
   }
