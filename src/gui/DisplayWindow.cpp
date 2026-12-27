@@ -47,7 +47,7 @@ QScreen* findDisplayScreen(const deflectometry::DisplayReal& aDisplay, const QSc
     QString         connected;
     for (QScreen* const screen : QGuiApplication::screens()) {
         connected += QString("\n    %1").arg(describeScreen(*screen));
-        Log::i(lt::guiI) << "found model: " << screen->model().toLatin1().data() << " connector: " << screen->name().toLatin1().data();
+        Log::i(lt::guiI) << "found model: " << screen->model().toStdString() << " connector: " << screen->name().toStdString();
         if (screen->model() == model && (connector.isEmpty() || screen->name() == connector)) {
             matches.append(screen);
         }
@@ -77,7 +77,7 @@ QScreen* findDisplayScreen(const deflectometry::DisplayReal& aDisplay, const QSc
     }
     else {
         result = matches.front();
-        Log::i(lt::guiI) << "using model: " << result->model().toLatin1().data() << " connector: " << result->name().toLatin1().data();
+        Log::i(lt::guiI) << "using model: " << result->model().toStdString() << " connector: " << result->name().toStdString();
     }
     return result;
 }
