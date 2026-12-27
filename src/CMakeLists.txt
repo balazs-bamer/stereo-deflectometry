@@ -343,6 +343,21 @@ add_executable(deflectometryGui
 )
 add_dependencies(deflectometryGui itomProject)
 
+# The window icon in the sizes window managers ask for, rendered from gui/icons/logo.svg and logo-small.svg, see
+# gui/icons/makeLogo.py. Compiled in, as :/icons/logo-<size>.png.
+qt_add_resources(deflectometryGui icons
+    PREFIX "/icons"
+    BASE gui/icons
+    FILES
+        gui/icons/logo-16.png
+        gui/icons/logo-24.png
+        gui/icons/logo-32.png
+        gui/icons/logo-48.png
+        gui/icons/logo-64.png
+        gui/icons/logo-128.png
+        gui/icons/logo-256.png
+)
+
 target_include_directories(deflectometryGui PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${ITOM_SOURCE_DIR}/itom" # itom headers are used from the source tree, e.g. "common/addInInterface.h"

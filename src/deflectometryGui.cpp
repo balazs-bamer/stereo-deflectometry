@@ -30,10 +30,13 @@
 #include <QAction>
 #include <QApplication>
 #include <QDir>
+#include <QIcon>
 #include <QKeySequence>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
+#include <QScreen>
+#include <QSize>
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QString>
@@ -57,10 +60,22 @@ int main(int aArgc, char* aArgv[]) {
 
     QApplication application(aArgc, aArgv);
     QApplication::setApplicationName("Deflectometry");
+    // Every window's icon: the logo, see gui/icons/makeLogo.py. The window manager picks the size it shows.
+    QIcon icon;
+    for(const int size : {16, 24, 32, 48, 64, 128, 256}) {
+        icon.addFile(QString(":/icons/logo-%1.png").arg(size), QSize(size, size));
+    }
+    QApplication::setWindowIcon(icon);
 
     QMainWindow window;
     window.setWindowTitle("Stereo deflectometry");
     window.resize(1000, 650);
+    // Centred on the primary screen. The frame is unknown before the window is shown, so this centres the window
+    // without it, a few pixels off.
+    if(const QScreen* screen = QGuiApplication::primaryScreen()) {
+        window.move(screen->availableGeometry().center() - window.rect().center());
+    }
+    else {} // nothing to do
 
     // itom settings: plugin parameters, plot settings, user colour maps.
     const QString settingsDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
