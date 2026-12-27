@@ -1,5 +1,8 @@
 #include "CameraSimulated.h"
 #include "util/yamlHelpers.h"
+#ifdef USE_CALIBRATION
+#include "CameraFit.h"
+#endif
 
 #include <cstddef>
 #include <string>
@@ -53,6 +56,13 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, double const aWaveleng
         // The entrance pupil is the image of the stop through the surfaces before it, so its radius, which is
         // proportional to 1 / f-stop, is proportional to the stop radius.
         mLensElements = readLens(nodeLens, mOpenFstop / mFstop);
+#ifdef USE_CALIBRATION
+        mFocalLength = CameraFitSimulated::computeFocalLength(mLensElements, mWavelength);
+        if(!(mFocalLength > 0.)) {
+            throw YAML::RepresentationException(nodeLens.Mark(), "Camera: lens must have a positive focal length");
+        }
+        else {} // nothing to do
+#endif
         if(nodeFrontFromSensor) {
             mFrontFromSensor = nodeFrontFromSensor.as<double>();
             double lastSurface = 0.;  // distance of the last lens surface from the front vertex

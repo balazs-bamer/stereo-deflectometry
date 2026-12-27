@@ -70,12 +70,15 @@ protected:
     // With a lens: the f-stop of the fully open lens, where the stop has the radius of the lens node.
     // Camera::mFstop closes the stop from it.
     double                   mOpenFstop       = 0.;
+    // With a lens: its paraxial effective focal length in mm at Device::mWavelength, traced by goptical. 0 without
+    // a lens, and without the calibration code, because goptical comes with it.
+    double                   mFocalLength     = 0.;
 
 public:
     // Reads the simulated node of aNode, which is required: lensTransmission and transferFunction, and optionally the
     // responsivity and the lens with frontFromSensor and openFstop. Without the calibration code the calibration node
     // is required too, because nothing could calibrate the camera, so the simulation renders and reconstructs with the
-    // given one.
+    // given one. With the calibration code it traces the lens's focal length, which must be positive.
     CameraSimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise, Mirror& aMirrorRef,
                     MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~CameraSimulated() = default;
