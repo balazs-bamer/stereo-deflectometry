@@ -136,9 +136,15 @@ ito::RetVal openGrabber(ito::AddInManager& aAddInManager, const QString& aName, 
     QVector<ito::Param>* optional  = nullptr;
     ito::RetVal          result    = aAddInManager.getInitParams(aName, ito::typeDataIO, &index, mandatory, optional);
     if (result.containsError() || index < 0) {
-        return result.containsError()
-                   ? result
-                   : ito::RetVal::format(ito::retError, 0, "No plugin %s", aName.toLatin1().constData());
+        if(result.containsError()) {
+            Log::i(lt::guiE) << "openGrabber: failed to init grabber: " << std::string(result.errorMessage());
+            return result;   
+        }
+        else {
+            auto const error = std::string("No plugin ") + aName.toStdString();
+            Log::i(lt::guiE) << "openGrabber: failed to init grabber: " << error;
+            return ito::RetVal::format(ito::retError, 0, error.c_str());
+        }
     }
     QVector<ito::ParamBase> mandatoryValues(mandatory->cbegin(), mandatory->cend());
     QVector<ito::ParamBase> optionalValues(optional->cbegin(), optional->cend());
@@ -152,6 +158,9 @@ ito::RetVal openGrabber(ito::AddInManager& aAddInManager, const QString& aName, 
         result += aAddInManager.initAddIn(index, aName, &grabber, &mandatoryValues, &optionalValues, false, nullptr);
         if (!result.containsError()) { // else initAddIn has closed it
             aGrabber = grabber;
+        }
+        else {
+            Log::i(lt::guiE) << "openGrabber: failed to init grabber: " << std::string(result.errorMessage());
         }
     }
     return result;

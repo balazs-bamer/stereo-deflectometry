@@ -3,6 +3,8 @@
 
 // Calls to itom plugins, their parameters as text, and opening a grabber plugin.
 
+#include "../util/log.h"
+
 #include "common/addInInterface.h"
 #include "common/sharedStructuresQt.h"
 
@@ -37,13 +39,17 @@ ito::RetVal callPlugin(ito::AddInBase& aPlugin, const char* aSlot, Args&&... aAr
     ItomSharedSemaphoreLocker locker(new ItomSharedSemaphore());
     if (!QMetaObject::invokeMethod(&aPlugin, aSlot, std::forward<Args>(aArgs)...,
                                    Q_ARG(ItomSharedSemaphore*, locker.getSemaphore()))) {
-        return ito::RetVal::format(ito::retError, 0, "Could not call %s of the plugin", aSlot);
+        ito::RetVal result = ito::RetVal::format(ito::retError, 0, "Could not call %s of the plugin", aSlot);
+        Log::i(lt::guiE) << "callPlugin: " << std::string(result.errorMessage());
+        return result;
     }
     const bool inGuiThread = QThread::currentThread() == QCoreApplication::instance()->thread();
     while (!(inGuiThread ? locker->waitAndProcessEvents(csPluginTimeout, QEventLoop::ExcludeUserInputEvents)
                          : locker->wait(csPluginTimeout))) {
         if (!aPlugin.isAlive()) {
-            return ito::RetVal::format(ito::retError, 0, "Timeout calling %s of the plugin", aSlot);
+            ito::RetVal result = ito::RetVal::format(ito::retError, 0, "Timeout calling %s of the plugin", aSlot);
+            Log::i(lt::guiE) << "callPlugin: " << std::string(result.errorMessage());
+            return result;
         }
     }
     return locker->returnValue;
