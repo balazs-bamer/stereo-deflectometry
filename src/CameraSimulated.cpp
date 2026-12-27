@@ -4,6 +4,7 @@
 #include "CameraFit.h"
 #endif
 
+#include <cmath>
 #include <cstddef>
 #include <string>
 
@@ -57,11 +58,13 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, double const aWaveleng
         // proportional to 1 / f-stop, is proportional to the stop radius.
         mLensElements = readLens(nodeLens, mOpenFstop / mFstop);
 #ifdef USE_CALIBRATION
-        mFocalLength = CameraFitSimulated::computeFocalLength(mLensElements, mWavelength);
-        if(!(mFocalLength > 0.)) {
+        constexpr double cNmPerMm = 1e6;  // integer nm divided by an exact power of ten: the double nearest the decimal
+        double const     traced   = CameraFitSimulated::computeFocalLength(mLensElements, mWavelength);
+        if(!(traced > 0.)) {
             throw YAML::RepresentationException(nodeLens.Mark(), "Camera: lens must have a positive focal length");
         }
         else {} // nothing to do
+        mFocalLength = std::round(traced * cNmPerMm) / cNmPerMm;
 #endif
         if(nodeFrontFromSensor) {
             mFrontFromSensor = nodeFrontFromSensor.as<double>();

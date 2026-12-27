@@ -1,5 +1,6 @@
 // Camera::project against the pinhole of the ideal test calibration, and inverting a calibration with distortion and
-// an entrance pupil shift. Deflectometry::getAimingOverlay: the band edge and the centre, and the ghost of the test
+// an entrance pupil shift. Camera::getFocalLength from the calibration or, uncalibrated, from the focalLength key,
+// which the simulation with the calibration code replaces with its traced lens's. Deflectometry::getAimingOverlay: the band edge and the centre, and the ghost of the test
 // layout against an independent pinhole projection, the rim on the reference mirror's surface in simulation and in the
 // vertex plane for real, the screen's bottom edge, which is all of the screen the cameras see, and the two
 // positions mirroring each other. Real target poses are read and written back, and without them or without a camera
@@ -121,6 +122,80 @@ TEST(CameraProject, InvertsTheRayModel) {
     }
   }
 }
+
+// The ideal calibration images the object at the image centre from s = conjugatePointZ with the magnification
+// m = cDomainX / cConjugateX, the same along y, so the thin-lens equation gives f = s·m / (1 + m), 24.88 mm. A
+// calibrated camera derives it so, whatever its focalLength key says.
+TEST(CameraFocalLength, IsDerivedFromTheCalibration) {
+  double const magnification = cDomainX / cConjugateX;
+  ASSERT_NEAR(cDomainY / cConjugateY, magnification, 1e-11);
+  double const expected = cConjugateZ * magnification / (1. + magnification);
+  EXPECT_NEAR(expected, 24.8829, 1e-4);
+  for(std::string const name : {"idealSimulationPhase3ThbSpline.yaml", "idealRealPhase3ThbSpline.yaml"}) {
+    YAML::Node node = load(name);
+    node["camera"]["focalLength"] = 50.;
+    deflectometry::Deflectometry const experiment(node);
+    EXPECT_NEAR(experiment.getCamera().getFocalLength(), expected, 1e-9 * expected) << name;
+  }
+}
+
+// An uncalibrated real camera has only the focalLength key: without it the focal length is unknown and not written,
+// with it the typed-in value is used and written back. It must be a positive number.
+TEST(CameraFocalLength, UncalibratedTakesTheKey) {
+  YAML::Node node = load("idealRealPhase3ThbSpline.yaml");
+  node["camera"].remove("calibration");
+  ASSERT_FALSE(YAML::Node(node["camera"]).contains("focalLength"));  // a non-const [] would insert the key
+  {
+    deflectometry::Deflectometry const experiment(node);
+    EXPECT_EQ(experiment.getCamera().getFocalLength(), 0.);
+    YAML::Emitter emitter;
+    experiment.exportTo(emitter);
+    ASSERT_TRUE(emitter.good()) << emitter.GetLastError();
+    EXPECT_FALSE(YAML::Load(emitter.c_str())["camera"]["focalLength"]);
+  }
+  node["camera"]["focalLength"] = 25.;
+  {
+    deflectometry::Deflectometry const experiment(node);
+    EXPECT_EQ(experiment.getCamera().getFocalLength(), 25.);
+    YAML::Emitter emitter;
+    experiment.exportTo(emitter);
+    ASSERT_TRUE(emitter.good()) << emitter.GetLastError();
+    EXPECT_EQ(YAML::Load(emitter.c_str())["camera"]["focalLength"].as<double>(), 25.);
+  }
+  for(std::string const wrong : {"0", "-25", ".nan", ".inf", "x"}) {
+    node["camera"]["focalLength"] = YAML::Load(wrong);
+    EXPECT_THROW(deflectometry::Deflectometry const experiment(node), YAML::RepresentationException) << wrong;
+  }
+}
+
+#ifdef USE_CALIBRATION
+// The simulation traces its lens and writes that in place of the key. The test files hold the traced value, so they
+// read back unchanged, and a wrong one is replaced. Without the calibration the camera reports the traced value.
+TEST(CameraFocalLength, SimulationWritesTheTracedOne) {
+  YAML::Node node = load("idealSimulationPhase3ThbSpline.yaml");
+  double const traced = node["camera"]["focalLength"].as<double>();
+  EXPECT_NEAR(traced, 24.8126, 1e-4);
+  node["camera"]["focalLength"] = 50.;
+  node["camera"].remove("calibration");
+  deflectometry::Deflectometry const experiment(node);
+  EXPECT_EQ(experiment.getCamera().getFocalLength(), traced);
+  YAML::Emitter emitter;
+  experiment.exportTo(emitter);
+  ASSERT_TRUE(emitter.good()) << emitter.GetLastError();
+  EXPECT_EQ(YAML::Load(emitter.c_str())["camera"]["focalLength"].as<double>(), traced);
+}
+#else
+// Without the calibration code nothing traces the lens, so the simulation keeps and writes the key as read.
+TEST(CameraFocalLength, SimulationKeepsTheKey) {
+  YAML::Node node = load("idealSimulationPhase3ThbSpline.yaml");
+  node["camera"]["focalLength"] = 50.;
+  deflectometry::Deflectometry const experiment(node);
+  YAML::Emitter emitter;
+  experiment.exportTo(emitter);
+  ASSERT_TRUE(emitter.good()) << emitter.GetLastError();
+  EXPECT_EQ(YAML::Load(emitter.c_str())["camera"]["focalLength"].as<double>(), 50.);
+}
+#endif
 
 // The band edge and the centre. The rim has the reference paraboloid's sag. In the image the cameras see only the
 // screen's bottom edge, inside the band; a side edge comes only into the margin outside the image. Each traced point

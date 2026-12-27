@@ -2,6 +2,7 @@
 #include "util/yamlHelpers.h"
 
 #include <cmath>
+#include <limits>
 
 namespace deflectometry {
 
@@ -25,6 +26,10 @@ Camera::Camera(YAML::Node const& aNode, double const aWavelength, Noise const& a
     mQuantumEfficiency = YAML::readPositive<double>(aNode, csYamlKeyQuantumEfficiency);
     if(mQuantumEfficiency > 1.0) {
         throw YAML::RepresentationException(aNode[csYamlKeyQuantumEfficiency].Mark(), "Camera: quantumEfficiency must be in (0 : 1]");
+    }
+    else {} // nothing to do
+    if(aNode.contains(csYamlKeyFocalLength)) {
+        mFocalLength = YAML::readPositive<double>(aNode, csYamlKeyFocalLength);
     }
     else {} // nothing to do
     if(aNode.contains(csYamlKeyCalibration)) {
@@ -151,6 +156,25 @@ bool Camera::project(Eigen::Vector3d const& aPoint, Eigen::Vector2d& aPixel) con
     return false;
 }
 
+double Camera::getFocalLength() const {
+    constexpr double cStep = 1e-3;  // mm on the sensor, for the central differences, as in project()
+    double result = mFocalLength;
+    if(mCalibrated) {
+        double const distance      = mConjugatePointZ.eval({0., 0.});
+        double const inverseX      = (mConjugatePointX.eval({cStep, 0.}) - mConjugatePointX.eval({-cStep, 0.})) / (2. * cStep);
+        double const inverseY      = (mConjugatePointY.eval({0., cStep}) - mConjugatePointY.eval({0., -cStep})) / (2. * cStep);
+        double const magnification = .5 * (1. / inverseX + 1. / inverseY);
+        if(distance > 0. && magnification > 0. && std::isfinite(distance) && std::isfinite(magnification)) {
+            result = distance * magnification / (1. + magnification);
+        }
+        else {
+            result = std::numeric_limits<double>::quiet_NaN();
+        }
+    }
+    else {} // nothing to do
+    return result;
+}
+
 void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     Device::exportEntries(aEmitter);
     aEmitter << YAML::Key << csYamlKeyDcvb << YAML::Value << YAML::exactPrecision() << mDirectCalibrationViewBand;
@@ -159,6 +183,10 @@ void Camera::exportEntries(YAML::Emitter& aEmitter) const {
     aEmitter << YAML::Key << csYamlKeyFullWell << YAML::Value << YAML::exactPrecision() << mFullWell;
     aEmitter << YAML::Key << csYamlKeyQuantumEfficiency << YAML::Value << YAML::exactPrecision() << mQuantumEfficiency;
     aEmitter << YAML::Key << csYamlKeyFstop << YAML::Value << YAML::exactPrecision() << mFstop;
+    if(mFocalLength > 0.) {
+        aEmitter << YAML::Key << csYamlKeyFocalLength << YAML::Value << YAML::exactPrecision() << mFocalLength;
+    }
+    else {} // nothing to do
     if(mCalibrated) {
         aEmitter << YAML::Key << csYamlKeyCalibration << YAML::Value << YAML::BeginMap
                  << YAML::Key << csYamlKeyDate << YAML::Value << mCalibrationDate.toString()

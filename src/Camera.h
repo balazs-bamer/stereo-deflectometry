@@ -47,6 +47,7 @@ class Camera : public Device {
 protected:
     static constexpr char csYamlKeyDcvb[]                = "directCalibrationViewBand";
     static constexpr char csYamlKeyFstop[]               = "fStop";
+    static constexpr char csYamlKeyFocalLength[]         = "focalLength";
     static constexpr char csYamlKeyExposure[]            = "exposure";
     static constexpr char csYamlKeyGain[]                = "gain";
     static constexpr char csYamlKeyFullWell[]            = "fullWell";
@@ -74,6 +75,10 @@ protected:
     double                   mDirectCalibrationViewBand = 0.3;
     // The f-stop set on the lens for the calibration and the experiment:
     double                   mFstop = std::numeric_limits<double>::quiet_NaN();
+    // The lens's effective focal length in mm, the optional focalLength key, 0 if unknown. Real: typed in from the
+    // lens's datasheet, so an uncalibrated camera can be aimed. Simulation with the calibration code and a lens:
+    // traced by goptical at mWavelength, see CameraSimulated, in place of the read one. Written back if known.
+    double                   mFocalLength = 0.;
     // Only simulation uses these four, for real they are only documentation.
     // The exposure time in seconds.
     double                   mExposure;
@@ -141,6 +146,15 @@ public:
     // the simulated lens adds it, because geometric tracing lacks it. The calibrated spread already contains it, so
     // this is its lower bound.
     double getDiffractionSpread() const { return csAirySigmaFactor * mWavelength * mFstop; }
+
+    // The effective focal length in mm. Calibrated: derived from the calibration with the thin-lens equation
+    // f = s·m / (1 + m) for the object imaged at the image centre. s = conjugatePointZ is its distance from the
+    // entrance pupil plane, and the magnification m is the mean of the inverse central differences of conjugatePointX
+    // over x and of conjugatePointY over y. It puts both principal planes in the entrance pupil, so it is only
+    // approximate: 24.88 mm for the test files' ideal calibration of their Tessar, which traces 24.81 mm. NaN if the
+    // calibration doesn't image the centre in front of the camera with a positive magnification.
+    // Uncalibrated: mFocalLength, 0 if unknown. Not thread safe, because PolynomApprox::eval() isn't.
+    double getFocalLength() const;
 
     // The ratio of the image height, from the top, that sees the screen directly and never the mirror.
     double getDirectCalibrationViewBand() const { return mDirectCalibrationViewBand; }

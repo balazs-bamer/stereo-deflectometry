@@ -19,6 +19,7 @@ camera:
   bitDepth: 12                       # 0d
   directCalibrationViewBand: 0.3     # 1s, 7c
   fStop: 8                           # 0s
+  focalLength: 99.911455             # 0d
   exposure: 0.05                     # 0c
   gain: 0                            # 0s
   fullWell: 39750                    # 0d
