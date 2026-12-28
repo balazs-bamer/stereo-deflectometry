@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 
 namespace deflectometry {
@@ -66,9 +67,9 @@ protected:
             mEvaluate;
     };
 
-    // The rays of aRaysInMirrorSpace in world coordinates, as they leave the mirror of aSurface. Every ray needs its
-    // own origin, so mOrigins must have as many columns as mDirections, else std::invalid_argument. mStartCount isn't
-    // read.
+    // The rays of aRaysInMirrorSpace in world coordinates, as they leave the mirror of aSurface, and in aHit whether
+    // each of them hit it. Every ray needs its own origin, so mOrigins must have as many columns as mDirections, else
+    // std::invalid_argument. mStartCount isn't read.
     // - A ray hits where it meets the surface inside the aperture from the front, d·N < 0 with
     //   N = (-dz/dx, -dz/dy, 1), and goes on from there, reflected to d - 2(d·n)·n with n = N / |N|. Only a ray
     //   travelling toward -Z can hit.
@@ -81,11 +82,17 @@ protected:
     //   surface. The surface is evaluated only in the aperture: an iterate outside it is moved radially onto its edge.
     //   Each iteration evaluates the unconverged rays together.
     // Thread safe if aSurface.mEvaluate is.
-    Rays       reflect(Rays const& aRaysInMirrorSpace, Surface const& aSurface) const;
+    Rays        reflect(Rays const& aRaysInMirrorSpace, Surface const& aSurface, std::vector<bool>& aHit) const;
 
     // reflectLight() for aSurface: reflect(), then DisplaySimulated::getScreenHits(). std::logic_error if mDisplay
     // isn't the simulated display.
-    ScreenHits traceToScreen(Rays const& aRaysInMirrorSpace, Surface const& aSurface) const;
+    ScreenHits  traceToScreen(Rays const& aRaysInMirrorSpace, Surface const& aSurface) const;
+
+    // reflectLocations() for aSurface: reflect(), then Display::getLocations() for the rays that hit the mirror, one
+    // column per ray in the order of the rays. A ray that misses the mirror gets NaN, and the display isn't asked about
+    // it, so the direct view gives nothing here. std::logic_error if getLocations() doesn't give one location per ray
+    // asked about.
+    Locations2d traceToLocations(Rays const& aRaysInMirrorSpace, Surface const& aSurface) const;
 };
 
 } // namespace deflectometry

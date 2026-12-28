@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -23,7 +24,7 @@ struct Search {
 
 } // namespace
 
-Rays Mirror::reflect(Rays const& aRaysInMirrorSpace, Surface const& aSurface) const {
+Rays Mirror::reflect(Rays const& aRaysInMirrorSpace, Surface const& aSurface, std::vector<bool>& aHit) const {
     Eigen::Index const count = aRaysInMirrorSpace.mDirections.cols();
     if(aRaysInMirrorSpace.mOrigins.cols() != count) {
         throw std::invalid_argument("Mirror::reflect: every ray needs its own origin");
@@ -33,6 +34,7 @@ Rays Mirror::reflect(Rays const& aRaysInMirrorSpace, Surface const& aSurface) co
         throw std::invalid_argument("Mirror::reflect: the surface needs a positive radius and lowest <= highest");
     }
     else {} // nothing to do
+    aHit.assign(static_cast<std::size_t>(count), false);
     Locations3d         origins       = aRaysInMirrorSpace.mOrigins;     // the hit points replace them
     Directions2d        directions    = aRaysInMirrorSpace.mDirections;  // and the reflected directions these
     double const        radiusSquared = aSurface.mRadius * aSurface.mRadius;
@@ -100,6 +102,7 @@ Rays Mirror::reflect(Rays const& aRaysInMirrorSpace, Surface const& aSurface) co
                     Eigen::Vector3d const normal = Eigen::Vector3d(-gradients(0, k), -gradients(1, k), 1.).normalized();
                     origins.col(search.mRay)    = hit;
                     directions.col(search.mRay) = direction - 2. * direction.dot(normal) * normal;
+                    aHit[static_cast<std::size_t>(search.mRay)] = true;
                 }
                 else {} // nothing to do: outside the aperture or from behind, so it misses
             }
@@ -131,7 +134,41 @@ ScreenHits Mirror::traceToScreen(Rays const& aRaysInMirrorSpace, Surface const& 
         throw std::logic_error("Mirror::reflectLight: only the simulated display shows the simulated camera anything");
     }
     else {} // nothing to do
-    return display->getScreenHits(reflect(aRaysInMirrorSpace, aSurface));
+    std::vector<bool> hit;
+    return display->getScreenHits(reflect(aRaysInMirrorSpace, aSurface, hit));
+}
+
+Locations2d Mirror::traceToLocations(Rays const& aRaysInMirrorSpace, Surface const& aSurface) const {
+    std::vector<bool>  hit;
+    Rays const         reflected = reflect(aRaysInMirrorSpace, aSurface, hit);
+    Eigen::Index const count     = reflected.mDirections.cols();
+    auto const         hitCount  = static_cast<Eigen::Index>(std::count(hit.begin(), hit.end(), true));
+    Locations2d        result    = Locations2d::Constant(2, count, std::numeric_limits<double>::quiet_NaN());
+    if(hitCount > 0) {
+        Rays onScreen{static_cast<uint32_t>(hitCount), Locations3d(3, hitCount), Directions2d(3, hitCount)};
+        for(Eigen::Index i = 0, j = 0; i < count; ++i) {
+            if(hit[static_cast<std::size_t>(i)]) {
+                onScreen.mOrigins.col(j)    = reflected.mOrigins.col(i);
+                onScreen.mDirections.col(j) = reflected.mDirections.col(i);
+                ++j;
+            }
+            else {} // nothing to do
+        }
+        Locations2d const seen = mDisplay.getLocations(onScreen);
+        if(seen.cols() != hitCount) {
+            throw std::logic_error("Mirror::reflectLocations: Display::getLocations() must give one location per ray");
+        }
+        else {} // nothing to do
+        for(Eigen::Index i = 0, j = 0; i < count; ++i) {
+            if(hit[static_cast<std::size_t>(i)]) {
+                result.col(i) = seen.col(j);
+                ++j;
+            }
+            else {} // nothing to do
+        }
+    }
+    else {} // nothing to do: the display isn't asked about nothing
+    return result;
 }
 
 } // namespace deflectometry
