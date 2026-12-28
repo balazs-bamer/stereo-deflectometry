@@ -26,6 +26,7 @@ camera:
   fullWell: 39750                    # 0d
   quantumEfficiency: 0.88            # 0d
   simulated:
+    pupilSamples: 32                 # 0s
     responsivity: 6735.437191649012  # 0c
     lensTransmission: 0.9            # 0s
     transferFunction:                # 0s

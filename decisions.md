@@ -55,6 +55,7 @@ Capture, decoding and the fit are still TODOs in the code. Where this file descr
   - Pitfall: once the worker drives the display through blocking calls into the GUI thread, the GUI must keep processing events while it waits for the worker to stop.
   - Planned: cancellation checked per pattern, per fit iteration and per block of rendered rows, and RAII guards that blank the display and stop the cameras on cancel or error.
 - **Parallel loops on one `ThreadPool`** (`util/ThreadPool.h`), owned by `Deflectometry`, with the top-level `threads`.
+  - The objects that run loops get it by reference, `CameraSimulated` in its constructor. So one set of workers serves the whole process, and it waits between loops instead of being started again.
   - A loop is a body and a chunk size. The workers and the calling thread take chunks one at a time from an atomic counter, so cheap chunks (pixels that miss the mirror) and expensive ones (Newton iterations, vignetted bundles) balance out. `PerThread` holds scratch memory per thread, a cache line apart.
   - Results don't depend on the thread count. Chunk boundaries depend only on the chunk size, each chunk seeds its own random generator, and partial sums are kept per chunk and added up in chunk order. So one thread and many give bit-identical images and fits, and tests can run on one thread.
   - Progress and cancellation as in `run()`. Every thread checks for cancellation before each chunk. Only the calling thread reports progress, so it never goes back. The first exception, `Cancelled` included, stops the loop and comes back to the caller.
@@ -68,7 +69,8 @@ Capture, decoding and the fit are still TODOs in the code. Where this file descr
     - oneTBB: its default partitioner chooses chunk boundaries at run time, and it would be a new dependency for the public build;
     - OpenMP: exceptions must not leave a parallel region, idle threads spin, and G+Smo is built without it;
     - `std::execution::par`: no control over chunks or cancellation;
-    - Qt's thread pool: it would put Qt into the core library.
+    - Qt's thread pool: it would put Qt into the core library;
+    - a pool of the simulated camera's own: the fit and the decoding need threads in real runs too, where there is no simulated camera, and two pools would run more threads than cores.
 - **Frames.**
   - World: the display's frame (`Display.h`). The origin is the screen centre, +x points right, +y down, +z into the screen. The screen is the one rigid object that every measurement refers to.
   - Camera: the OpenCV convention (X image right, Y image down, Z along the optical axis). The origin is the entrance pupil centre, simulated or real, calibrated or not.
@@ -116,13 +118,13 @@ Noise                         seeded noise, seed 0 = off
 Device                        resolution, pixelSize, bitDepth, wavelength, calibrated flag and date
 ├── Display                   fringes into mContent, monitor settings, correcting functions
 │   ├── DisplayReal           drives a real display
-│   ├── DisplaySimulated      the display defects to simulate
+│   ├── DisplaySimulated      the display defects to simulate; screen hits and luminances for rendering
 │   └── DisplayFit<DisplayReal | DisplaySimulated>   (private) fits the correcting functions
 └── Camera                    settings, the lens description from calibration, pose, correcting response
     ├── CameraReal            device id; captures from a real camera
-    ├── CameraSimulated       reference mirror, signal level, response to simulate, lens prescription
+    ├── CameraSimulated       renders via the reference mirror, the hit cache, signal level, response to simulate, lens prescription
     └── CameraFit<CameraReal | CameraSimulated>      (private) goptical lens; fits the description
-Mirror                        pose; reflectLight(), reflectLocations()
+Mirror                        pose; reflectLight(), reflectLocations(): the tracing, once for every surface
 ├── MirrorThbs                THB height field: the reference (simulation) and the fitted mirror
 └── MirrorZernike             (private) reference only
 PhaseMeasure                  fringe sequence and decoding into a PhaseMap per camera position
@@ -250,8 +252,36 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 ## Simulation
 
 - **Same pipeline as reality.** The simulation renders images and passes them to the same decoding and fit. The truth (`simulated` nodes, the reference mirror, the camera positions) stays apart from what the reconstruction assumes (`calibration` nodes).
+- **One renderer, two modes.** `CameraSimulated::capture(aMode)` makes the rays, `mMirrorRef.reflectLight()` follows them to the screen, and the camera turns what they see into the image.
+  - `cRealistic`, for the measurement: `pupilSamples` rays per pixel, sampled and jittered as below, with shot noise.
+  - `cFast`, for the aiming preview: one ray per pixel, the backtrace ray through the conjugate point of the pixel centre, without jitter, vignetting or shot noise.
+  - Both run the rest of the camera's signal chain and give the same kind of image, so the preview clips where the camera would. The chain runs once per pixel and costs nothing next to the tracing.
+  - `cFast` leaves the noise state alone, so aiming before a measurement doesn't change its images.
+  - Rejected: a separate preview renderer. It would copy the mirror intersection and the screen lookup, and the copies would drift apart.
+- **`Mirror` traces, its subclasses only describe the surface.** `reflectLight()` and `reflectLocations()` are written once, in `Mirror`. A subclass supplies the height and its gradient at points of the mirror frame, the aperture radius, and a bound on the height over the aperture.
+  - A ray whose stretch between the two planes of that bound stays outside the aperture cylinder misses without evaluating the surface. Most direct-view and background rays end there.
+  - The other rays solve g(t) = p_z + t·d_z − f(p_xy + t·d_xy) = 0 by Newton's method. That stretch brackets the root, and bisection takes over where a Newton step would leave it, so the iteration can't diverge. The unconverged rays of a batch are evaluated together, and the iterates stay inside the spline's domain.
+  - A ray hits where r ≤ `radius`, from the front (d·N < 0 with N = (−f_x, −f_y, 1)), and reflects to d − 2(d·n)·n.
+  - A ray that misses the mirror goes on unreflected, so the direct-view band renders through the same call. One that misses the screen too sees nothing.
+  - `reflectLocations()` ends at the calibrated screen (`Display::getLocations()`) for the fit, and drops the rays that miss.
+  - The THB spline's bound comes from its coefficients, because the truncated basis is non-negative and sums to 1.
+  - Why: the intersection, the reflection and the screen lookup don't depend on the surface. Copies in the subclasses would drift apart, and the Zernike one is private, so a fix in the public copy wouldn't reach it.
+- **Screen hits, cached per pose.** `reflectLight()` gives, for each ray, the screen pixel it lands on and the simulated luminance falloff at its incidence (`Display::getPixels()`), not its light. So its result doesn't depend on what the screen shows.
+  - Every capture from one pose uses the same rays (see the pupil sampling below), so `CameraSimulated` traces once per pose and keeps the hits. A pattern is then a lookup: the panel's luminance once per screen pixel (`Display::getLuminances()`), then a sum per camera pixel.
+  - The key is the camera's pose, the reference mirror's pose and the mode. Only a finished trace is kept, so a cancelled one leaves nothing behind.
+  - One pose is kept at a time. So the measurement captures every pattern from one camera position before the other, as a real camera moved by hand must anyway.
+  - About 8 bytes per ray: the pixel index in 32 bits and the falloff as a float. That is about 2 GB at 8.3 MP and 32 samples. A float's relative error of 6·10⁻⁸ moves a bundle's centroid on the screen by far less than a nanometre.
+  - Why: a realistic trace is estimated at about a minute on 8 cores, at about 1 µs per spline evaluation (not measured yet), and a measurement takes tens of captures per position. Tracing every pattern would repeat identical work.
+- **Both display functions are virtual in `Display`**, because `Mirror` and `Camera` hold a `Display&`, and only the simulated display can answer them. `DisplayReal` throws `std::logic_error`, as `Deflectometry::captureSimulated()` does in a real run.
+- **Rendering in parallel.**
+  - A chunk of the `ThreadPool` loop is one image row. Background rows are cheap and mirror rows expensive, and the shared counter balances them. Each chunk writes only its own row. Progress and cancellation go per row.
+  - A row's rays and hits are `PerThread` scratch, filled through output parameters, so the 6 MB of a row isn't allocated again for every row.
+  - Two random streams, both seeded per row, so the image doesn't depend on the thread count. The pupil samples and the jitter take only the row, so they are the same in every capture, with the noise off too. The shot noise takes the noise seed, the number of realistic captures so far and the row.
+  - The camera sends only the samples that pass the vignetting curves, a pixel's next to each other, and keeps the count per pixel. So the mirror handles every ray on its own and needs no bundle information.
+- **The rays go into the reference mirror's frame**, from `mMirrorRef`'s pose. `Camera::mTransform2mirror` follows `mMirrorFit`, which is what the reconstruction assumes.
+- **The rays come from a protected virtual of `CameraSimulated`**: the calibration model in the public build, the goptical lens in the private `CameraFit<CameraSimulated>`. goptical's tracer needs a ThreadSanitizer check of its own, and probably one tracer per thread.
 - **Pupil sampling.**
-  - Every pixel gets the same disc area and number of samples, centred on its `entrancePupilX/Y`. Samples outside the vignetting curves are blocked but counted, so the visible fraction comes out by itself, and the on-axis pixel gives 1.
+  - Every pixel gets the same disc area and number of samples (`pupilSamples`), centred on its `entrancePupilX/Y`. Samples outside the vignetting curves are blocked but counted, so the visible fraction comes out by itself, and the on-axis pixel gives 1.
   - With mild vignetting, the surviving samples are shifted so that their mean lands on `entrancePupilX/Y`, the calibrated ray.
   - This holds for narrow-field lenses with mild vignetting (20–25° field). There is no separate vignetting map on the sensor.
   - The rest of the étendue is cos⁴ of the calibrated ray's angle to the axis: 5 % at 9.3°, 9 % at 12.1°.
@@ -259,7 +289,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
   - Rendering through the private simulated lens, the traced bundle supplies the aberrations, so the Gaussian is diffraction alone: σ = 0.42·λ·N, with λ = `wavelength` and N = `fStop` (`Camera::getDiffractionSpread()`). The lens is traced at the same λ. Then the simulated truth has every part that the calibrated `spread` is meant to recover.
   - It is a Monte Carlo estimate of the convolution, without extra rays.
   - A σ that varies across the field costs nothing.
-  - Mirror edges come out right, because jittered rays that miss the mirror contribute nothing.
+  - Mirror edges come out right, because jittered rays that miss the mirror bring only what they see beyond it.
 - **Noise.** Shot noise is simulated even though it averages out in the fit. Without it, quantization error depends only on the phase and appears as a structured ripple at harmonics of the fringe frequency, which reality doesn't have.
 - **Ambient light.** A constant offset cancels in the phase. It harms through shot noise and clipping, which the simulation shows.
 - **Display model.** Each display pixel is uniformly lit, with no subpixels or gaps. That is valid while the footprint covers at least 3 screen pixels.
@@ -330,6 +360,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 | `camera/simulated/responsivity`, `lensTransmission` | `CameraSimulated::mResponsivity`, `mLensTransmission` | Not settings but the setup's light budget, split by device: on the optical axis a pixel collects π/4 · `whiteLuminance` · `lensTransmission` / `fStop`² · `responsivity` electrons per second from display white (`CameraSimulated::getWhiteElectronRate()`), so a new f-stop or display needs no hand-scaling. `responsivity` is in electrons per lux·second: pixel area × quantum efficiency × photons per lumen of the display white. Measured on the real setup and copied in, so the simulated shot noise matches. Optional: without it pixel area × `quantumEfficiency` × 9·10¹⁵ photons per lumen (`CameraSimulated::csPhotonsPerLumen`, LCD white at about 300 lm/W), and then it isn't written back, so it follows a changed `quantumEfficiency` or `pixelSize`. It scales with the mirror's reflectance (about 4 % for bare glass, 90 % for aluminium). `lensTransmission` is typed in, about 0.9 for a multi-coated lens: the coatings decide it, and neither the lens data nor goptical knows them. The working f-number N·(1 + m/p) gives a few % less light; a measured responsivity contains that. |
 | `camera/simulated/transferFunction` | `CameraSimulated::mSimulatedTransferFunction` | The camera response to simulate, so that the simulation can calibrate its correction. |
 | `camera/simulated/lens`, `frontFromSensor`, `openFstop` | `CameraSimulated::mLensElements`, `mFrontFromSensor`, `mOpenFstop` → `CameraFit::mLens` | The true lens for simulated calibration, a public design of a similar type. `frontFromSensor`, the front vertex's distance from the sensor, sets the focus by hand. The stop radius is scaled by `openFstop`/`fStop`. The public code reads and writes them, so they survive a save. |
+| `camera/simulated/pupilSamples` | `CameraSimulated::mPupilSamples` | Optional, the rays per pixel of a realistic capture. 32 if missing, and written back, so a later default doesn't change an old experiment. They are the quadrature over the pupil: more samples bring the rendered bundle's centroid closer to the exact one, and cost time and cache memory in proportion, about 66 MB per sample at 8.3 MP. The simulation chooses the number: the decoded phase must stop changing when it doubles. Positive and at most 256, to catch typing errors: 256 would take about 17 GB of cache. |
 | `camera/calibration/transferFunction` | `Camera::mCorrectingTransferFunction` | Linearizes the frames before anything else. The display's pre-compensation can't remove a camera nonlinearity (see the signal paths). Industrial cameras are typically linear within 1 %, which is still about 10 mrad with 3 steps. |
 | `camera/calibration/vignetting/outer`, `inner` | `Camera::mVignettingOuter`, `mVignettingInner` | The two curves bounding each pixel's bundle on the entrance pupil, for rendering. 5–10 % accuracy is enough. |
 | `camera/calibration/entrancePupilX`, `Y` | `Camera::mEntrancePupilX`, `mEntrancePupilY` | Where the pixel's ray crosses the pupil plane Z = 0: the centroid of the visible pupil. Pupil aberration and vignetting move it by hundreds of µm at the field edge, and a vignetting model can't predict that to the needed 1 µm. So it is stored, not computed. |

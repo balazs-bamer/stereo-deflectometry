@@ -4,11 +4,12 @@
 // identical. Both are written to the yamlReadWriteOutput directory of the test build directory, and kept if a check
 // fails. A file whose name starts with "fail" holds a mistake on purpose, so reading it must be rejected with a
 // YAML::RepresentationException, and nothing is written then. Separate tests check that Deflectometry rejects a
-// missing or wrong wavelength, a wrong thread count, a missing or wrong real camera plugin or settings, a missing or wrong real display
-// monitor, a calibration node without its date, and a missing or wrong display whiteLuminance, camera
-// quantumEfficiency, responsivity or lensTransmission, and that it writes the camera settings and the display monitor
-// back as read. Others check the simulated camera's light, with the responsivity derived and given, and that a signal
-// clipping at display white or fringes too faint for the camera's range are rejected.
+// missing or wrong wavelength, a wrong thread count, a wrong count of pupil samples, a missing or wrong real camera
+// plugin or settings, a missing or wrong real display monitor, a calibration node without its date, and a missing or
+// wrong display whiteLuminance, camera quantumEfficiency, responsivity or lensTransmission, and that it writes the
+// camera settings and the display monitor back as read. Others check the simulated camera's light, with the
+// responsivity derived and given, and that a signal clipping at display white or fringes too faint for the camera's
+// range are rejected.
 
 #include "Deflectometry.h"
 #include "util/mathUtil.h"
@@ -269,6 +270,37 @@ TEST(DeflectometryThreads, IsOptionalAndWrittenBackAsRead) {
   for(std::string const wrong : {"-1", "1.5", "x", "1025", "4294967296", "[1]", "{a: 1}"}) {
     YAML::Node node = YAML::Clone(original);
     node["threads"] = YAML::Load(wrong);
+    EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << wrong;
+  }
+}
+
+// The simulated camera's pupilSamples is optional, 32 if missing (CameraSimulated::csPupilSamplesDefault), positive and
+// at most 256 (csPupilSamplesMax). It is written back, also when it was missing, so a later default doesn't change an
+// old experiment.
+TEST(DeflectometryPupilSamples, IsOptionalAndWrittenBack) {
+  YAML::Node const original =
+      YAML::LoadFile((fs::path(DEFLECTOMETRY_TEST_SOURCE_DIR) / "idealSimulationPhase3ThbSpline.yaml").string());
+  auto const written = [](YAML::Node const& aRoot) {
+    deflectometry::Deflectometry const experiment(aRoot);
+    YAML::Emitter emitter;
+    experiment.exportTo(emitter);
+    EXPECT_TRUE(emitter.good()) << emitter.GetLastError();
+    return YAML::Load(emitter.c_str())["camera"]["simulated"]["pupilSamples"];
+  };
+  for(uint32_t const given : {1u, 32u, 7u, 256u}) {
+    YAML::Node node = YAML::Clone(original);
+    node["camera"]["simulated"]["pupilSamples"] = given;
+    YAML::Node const samples = written(node);
+    ASSERT_TRUE(samples && samples.IsScalar()) << given;
+    EXPECT_EQ(samples.as<uint32_t>(), given);
+  }
+  YAML::Node missing = YAML::Clone(original);
+  missing["camera"]["simulated"].remove("pupilSamples");
+  ASSERT_FALSE(missing["camera"]["simulated"].contains("pupilSamples"));  // operator[] would add an undefined entry
+  EXPECT_EQ(written(missing).as<uint32_t>(0u), 32u);
+  for(std::string const wrong : {"0", "-1", "1.5", "x", "257", "4294967296", ".inf", "[1]", "{a: 1}"}) {
+    YAML::Node node = YAML::Clone(original);
+    node["camera"]["simulated"]["pupilSamples"] = YAML::Load(wrong);
     EXPECT_THROW(deflectometry::Deflectometry{node}, YAML::RepresentationException) << wrong;
   }
 }

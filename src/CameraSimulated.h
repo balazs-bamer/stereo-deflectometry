@@ -5,6 +5,7 @@
 
 #include <vector>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 
 
@@ -27,6 +28,7 @@ public:
     };
 
 protected:
+    static constexpr char csYamlKeyPupilSamples[]      = "pupilSamples";
     static constexpr char csYamlKeyResponsivity[]      = "responsivity";
     static constexpr char csYamlKeyLensTransmission[]  = "lensTransmission";
     static constexpr char csYamlKeyLens[]              = "lens";
@@ -44,9 +46,19 @@ protected:
     // Photons per lumen of the display white, 1 / (luminous efficacy × mean photon energy): about 300 lm/W and 2.3 eV
     // for an LCD white. Only roughly, the efficacy differs by some 10 % between displays.
     static constexpr double csPhotonsPerLumen          = 9e15;
+    // The rays per pixel of a realistic capture without the pupilSamples key.
+    static constexpr uint32_t csPupilSamplesDefault    = 32u;
+    // The most pupilSamples a file may ask for, to catch typing errors. The hit cache takes 8 bytes per ray, so 256
+    // samples need about 17 GB at 8.3 MP.
+    static constexpr uint32_t csPupilSamplesMax        = 256u;
 
     // The simulated mirror the rendered image comes from. Real runs have none.
     Mirror&                  mMirrorRef;
+    // The rays per pixel of a realistic capture, sampled over the entrance pupil: the quadrature of the pixel's bundle.
+    // More samples bring the rendered centroid closer to the exact one, and cost time and the hit cache's memory in
+    // proportion. Optional, csPupilSamplesDefault if missing, and always written back, so a later default doesn't
+    // change an old experiment.
+    uint32_t                 mPupilSamples = csPupilSamplesDefault;
     // Electrons per lux·second that a pixel collects: its area × quantum efficiency × photons per lumen of the display
     // white. Measured on the real setup by photon transfer and copied in, so the simulated shot noise matches.
     // Optional, without it the pixel area × mQuantumEfficiency × csPhotonsPerLumen.
@@ -72,18 +84,18 @@ protected:
     double                   mOpenFstop       = 0.;
 
 public:
-    // Reads the simulated node of aNode, which is required: lensTransmission and transferFunction, and optionally the
-    // responsivity and the lens with frontFromSensor and openFstop. Without the calibration code the calibration node
-    // is required too, because nothing could calibrate the camera, so the simulation renders and reconstructs with the
-    // given one. With the calibration code and a lens it traces the lens's paraxial effective focal length at
-    // mWavelength, which must be positive. Rounded to 1 nm, it replaces the camera's focalLength key in
+    // Reads the simulated node of aNode, which is required: lensTransmission and transferFunction, and optionally
+    // pupilSamples, the responsivity and the lens with frontFromSensor and openFstop. Without the calibration code the
+    // calibration node is required too, because nothing could calibrate the camera, so the simulation renders and
+    // reconstructs with the given one. With the calibration code and a lens it traces the lens's paraxial effective
+    // focal length at mWavelength, which must be positive. Rounded to 1 nm, it replaces the camera's focalLength key in
     // Camera::mFocalLength, so it is written back. The rounding is far below what the trace and the lens data mean,
     // and the written value reads back as the same double on every build.
     CameraSimulated(YAML::Node const& aNode, double const aWavelength, Noise const& aNoise, Mirror& aMirrorRef,
                     MirrorThbs& aMirrorFit, Display& aDisplay);
     virtual ~CameraSimulated() = default;
 
-    // Writes what Camera writes, then the simulated node as read.
+    // Writes what Camera writes, then the simulated node as read, pupilSamples also when it was missing.
     void exportEntries(YAML::Emitter& aEmitter) const override;
 
     // Electrons per second that a pixel on the optical axis collects from the display white: the sensor illuminance
@@ -101,7 +113,7 @@ public:
     }
 
 
-    cv::Mat        capture() override { return {}; } // TODO
+    cv::Mat        capture(CaptureMode const aMode) override { return {}; } // TODO
     PixelLocations getEstimatedPixelLocations() const override { return {}; } // TODO
 
 private:

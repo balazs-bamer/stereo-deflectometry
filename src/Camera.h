@@ -44,6 +44,12 @@ namespace deflectometry {
 // V4L2 built-in quirk table, LIBV4LCONTROL_FLAGS, Emulated "Horizontal Flip"/"Vertical Flip" controls
 // or the driver's own flip controls can change the above behaviour.
 class Camera : public Device {
+public:
+    enum class CaptureMode : uint32_t {
+        cRealistic = 0u,
+        cFast      = 1u
+    };
+
 protected:
     static constexpr char csYamlKeyDcvb[]                = "directCalibrationViewBand";
     static constexpr char csYamlKeyFstop[]               = "fStop";
@@ -153,7 +159,7 @@ public:
     // over x and of conjugatePointY over y. It puts both principal planes in the entrance pupil, so it is only
     // approximate: 24.88 mm for the test files' ideal calibration of their Tessar, which traces 24.81 mm. NaN if the
     // calibration doesn't image the centre in front of the camera with a positive magnification.
-    // Uncalibrated: mFocalLength, 0 if unknown. Not thread safe, because PolynomApprox::eval() isn't.
+    // Uncalibrated: mFocalLength, 0 if unknown.
     double getFocalLength() const;
 
     // The ratio of the image height, from the top, that sees the screen directly and never the mirror.
@@ -166,7 +172,7 @@ public:
     // centre, finds the sensor position whose ray, from its entrance pupil crossing through its conjugate point,
     // passes through aPoint. False if the camera isn't calibrated, aPoint isn't in front of the entrance pupil plane,
     // or the iteration doesn't converge. Far outside the calibrated field the polynomials extrapolate, so a result
-    // there is only rough. Not thread safe, because PolynomApprox::eval() isn't.
+    // there is only rough.
     bool project(Eigen::Vector3d const& aPoint, Eigen::Vector2d& aPixel) const;
 
     void exportEntries(YAML::Emitter& aEmitter) const override;
@@ -182,7 +188,7 @@ public:
 
     // Physical camera: grabs a frame.
     // Simulated camera: renders one from its own scene, calls MirrorRef.reflectLight() internally.
-    virtual cv::Mat capture() = 0;
+    virtual cv::Mat capture(CaptureMode const aMode = CaptureMode::cRealistic) = 0;
 
     // Result in world coordinates, as in 3D, but with z=0.
     // Calls MirrorFit.reflectLocations() internally.

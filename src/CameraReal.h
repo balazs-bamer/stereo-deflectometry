@@ -74,7 +74,7 @@ public:
         aEmitter << YAML::Key << csYamlKeyId << YAML::Value << mId;
     }
 
-    cv::Mat        capture() override { return {}; } // TODO
+    cv::Mat        capture(CaptureMode const aMode) override { return {}; } // TODO
     PixelLocations getEstimatedPixelLocations() const override { return {}; } // TODO
 };
 

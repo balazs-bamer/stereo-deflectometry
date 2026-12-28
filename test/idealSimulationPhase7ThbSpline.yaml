@@ -23,6 +23,7 @@ camera:
   fullWell: 39750  # electrons at the digital full scale at 0 dB gain (EMVA 1288 saturation capacity), it sets the shot noise. Only simulation uses it, for real only documentation.
   quantumEfficiency: 0.88  # electrons per photon at the effective wavelength, from the sensor's QE curve: the IMX585 mono's at 550 nm, between its 91.2 % at 500 nm and 80.9 % at 656 nm. Only simulation uses it, for the responsivity if that is missing, for real only documentation.
   simulated:
+    pupilSamples: 32  # the rays per pixel of a realistic capture, sampled over the entrance pupil. Optional, 32 if missing.
     lensTransmission: 0.9  # the lens's transmission for the display white. The coatings decide it and the lens data lacks them: about 0.9 for a multi-coated lens.
     transferFunction:  # the response to simulate. Variable: the linear signal after clipping, full scale is 1. Result: the camera output in [0 : 1]. Here linear.
       degrees: [1]

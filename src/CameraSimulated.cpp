@@ -22,6 +22,15 @@ CameraSimulated::CameraSimulated(YAML::Node const& aNode, double const aWaveleng
     else {} // nothing to do
 #endif
     auto const nodeSimulated        = YAML::requireKey(aNode, csYamlKeySimulated);
+    if(nodeSimulated.contains(csYamlKeyPupilSamples)) {
+        mPupilSamples = YAML::readPositive<uint32_t>(nodeSimulated, csYamlKeyPupilSamples);
+        if(mPupilSamples > csPupilSamplesMax) {
+            throw YAML::RepresentationException(nodeSimulated[csYamlKeyPupilSamples].Mark(),
+                                                "Camera: pupilSamples must be at most " + std::to_string(csPupilSamplesMax));
+        }
+        else {} // nothing to do
+    }
+    else {} // nothing to do, csPupilSamplesDefault
     mResponsivityGiven = nodeSimulated.contains(csYamlKeyResponsivity);
     if(mResponsivityGiven) {
         mResponsivity = YAML::readPositive<double>(nodeSimulated, csYamlKeyResponsivity);
@@ -159,12 +168,13 @@ std::vector<CameraSimulated::LensElement> CameraSimulated::readLens(YAML::Node c
     return result;
 }
 
-// After what Camera writes, the simulated node: the responsivity if it was read, lensTransmission, then with a lens
-// frontFromSensor, openFstop and the lens in the form readLens() reads, one flow map per element as in the blueprint.
-// The stop gets its radius as read, at openFstop.
+// After what Camera writes, the simulated node: pupilSamples, also the default, the responsivity if it was read,
+// lensTransmission, then with a lens frontFromSensor, openFstop and the lens in the form readLens() reads, one flow map
+// per element as in the blueprint. The stop gets its radius as read, at openFstop.
 void CameraSimulated::exportEntries(YAML::Emitter& aEmitter) const {
     Camera::exportEntries(aEmitter);
-    aEmitter << YAML::Key << csYamlKeySimulated << YAML::Value << YAML::BeginMap;
+    aEmitter << YAML::Key << csYamlKeySimulated << YAML::Value << YAML::BeginMap
+             << YAML::Key << csYamlKeyPupilSamples << YAML::Value << mPupilSamples;
     if(mResponsivityGiven) {
         aEmitter << YAML::Key << csYamlKeyResponsivity << YAML::Value << YAML::exactPrecision() << mResponsivity;
     }

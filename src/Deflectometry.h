@@ -106,7 +106,7 @@ public:
     // The lines to draw over the image while aiming the camera at position aIndex, see computeAimingOverlay(). The
     // ghost's target pose is the camera position, none without camera positions. The rim is the reference mirror's
     // if it is a THB spline with a surface, so in simulation it has the sag, else the measured mirror's aperture,
-    // which lacks the sag until a fit gives it a surface. Not thread safe, see Camera::project().
+    // which lacks the sag until a fit gives it a surface.
     AimingOverlay              getAimingOverlay(uint32_t const aIndex) const;
 };
 
