@@ -146,11 +146,16 @@ private:
   std::vector<double>              mXmins;                 // The first variable will be expanded directly using Horner's rule.
   std::vector<double>              mSpanOriginals;
   Eigen::VectorXd                  mCoefficients;
+  // The partial derivatives, in the layout of mCoefficients: column v holds the coefficients of the derivative by
+  // variable v, with the chain factor of normalize() in them, so they evaluate like mCoefficients and give it in the
+  // variable's own unit. The highest power of variable v has no term there, so its entries are 0. computeGradient()
+  // derives them whenever the coefficients are set: by the fit, from YAML and in constant(). Never written to YAML.
+  Eigen::MatrixXd                  mGradientCoefficients;
   double                           mRrmsError;    // https://stats.stackexchange.com/questions/413209/is-there-something-like-a-root-mean-square-relative-error-rmsre-or-what-is-t
 
-  // Scratch for eval(), just to avoid re-allocating it for each evaluation. Each thread has its own copy,
-  // shared by all the objects, so eval() is thread safe. eval() grows them on entry to fit the object at
-  // hand and never shrinks them, so after the first calls in a thread nothing allocates.
+  // Scratch for eval() and evalWithGradient(), just to avoid re-allocating it for each evaluation. Each thread has its
+  // own copy, shared by all the objects, so they are thread safe. They grow it on entry to fit the object at hand and
+  // never shrink it, so after the first calls in a thread nothing allocates.
   static thread_local std::vector<uint32_t>            sActualExponents;
   static thread_local std::vector<std::vector<double>> sActualPowers;
 
@@ -188,7 +193,19 @@ public:
 
   double eval(std::vector<double> const& aVariables) const;
 
-  double eval(double const aX) const { return eval(normalize(aX, 0u), 0u); }
+  double eval(double const aX) const { return evalFirst(normalize(aX, 0u), mCoefficients.data()); }
+
+  // The value as eval() gives it, and in aGradient the partial derivatives by each variable, in the variables' own
+  // units. They are the polynomial's exact derivatives, not finite differences, so they are as accurate as the value.
+  // aGradient gets the variable count, which doesn't allocate once it has it. Thread safe, like eval().
+  double evalWithGradient(std::vector<double> const& aVariables, std::vector<double>& aGradient) const;
+
+  // One variable: the value as eval(double) gives it, and in aDerivative its derivative.
+  double evalWithDerivative(double const aX, double& aDerivative) const {
+    double const normalized = normalize(aX, 0u);
+    aDerivative = evalFirst(normalized, mGradientCoefficients.data());
+    return evalFirst(normalized, mCoefficients.data());
+  }
 
   // Writes everything eval() needs as one YAML map at the emitter's current position: the document
   // root, a sequence element or the value after a Key. A default constructed object is written as null.
@@ -201,7 +218,20 @@ public:
 private:
   double normalize(double const aX, uint32_t const aIndex) const { return csSpanXstart + csSpanXfactor * (aX - mXmins[aIndex]) / mSpanOriginals[aIndex]; }
 
-  double eval(double const aX, uint32_t const aOffset) const;
+  // Fills mGradientCoefficients from mCoefficients, the degrees and the spans.
+  void computeGradient();
+
+  // Checks the variable count, fills the scratch powers of every variable but the first, and returns the first one
+  // normalized, for evalPrepared(). Throws std::invalid_argument for a wrong count.
+  double preparePowers(std::vector<double> const& aVariables) const;
+
+  // The aCount polynomials whose coefficients follow each other from aSets, each in the layout of mCoefficients, at the
+  // point preparePowers() prepared, into aResults. One pass over the coefficient blocks serves them all.
+  void evalPrepared(double const aNormalized0, double const * const aSets, uint32_t const aCount,
+                    double * const aResults) const;
+
+  // Horner's rule in the first variable over the coefficients of one block, from aBlock.
+  double evalFirst(double const aNormalized0, double const * const aBlock) const;
 };
 
 // From Numerical recipes 3rd edition, 5.7

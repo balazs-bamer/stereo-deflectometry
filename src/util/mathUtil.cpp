@@ -1,6 +1,7 @@
 #include "mathUtil.h"
 #include "yamlHelpers.h"
 #include <algorithm>
+#include <cstddef>
 #include <numeric>
 #include <stdexcept>
 #include <string>
@@ -67,6 +68,7 @@ PolynomApprox::PolynomApprox(uint32_t const aSampleCount, double const * const a
     desireds += desired * desired;
   }
   mRrmsError = (desireds > 0.0 ? std::sqrt(diffs / desireds / aSampleCount) : 0.0);
+  computeGradient();
 }
 
 PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u), mVariableCount(0u) {
@@ -117,6 +119,7 @@ PolynomApprox::PolynomApprox(YAML::Node const& aNode) : mTotalCoeffCount(0u), mV
     }
     mCoefficients = Eigen::VectorXd::Map(coeffs.data(), coeffs.size());
     mTotalCoeffCount = coeffs.size();
+    computeGradient();
   }
 }
 
@@ -137,10 +140,47 @@ PolynomApprox PolynomApprox::constant(uint32_t const aVariableCount, double cons
   }
   result.mCoefficients = Eigen::VectorXd::Constant(1, aValue);
   result.mRrmsError    = 0.0;
+  result.computeGradient();
   return result;
 }
 
+// The coefficient of the exponents (e_0, …, e_n−1) is at Σ e_k · stride_k, stride_k = Π_{j<k} (degree_j + 1). With the
+// normalized u_v = −1 + 2 (x_v − xMin_v) / span_v, the derivative of c · Π u_k^e_k by x_v is c · e_v · u_v^(e_v − 1) ·
+// Π_{k≠v} u_k^e_k · 2 / span_v. So the derivative's coefficient at exponent e_v is (e_v + 1) · 2 / span_v times the
+// coefficient at e_v + 1, one stride further, and the highest exponent gets none.
+void PolynomApprox::computeGradient() {
+  mGradientCoefficients = Eigen::MatrixXd::Zero(mTotalCoeffCount, mVariableCount);
+  for(uint32_t v = 0u; v < mVariableCount; ++v) {
+    uint32_t const stride = (v == 0u ? 1u : mCumulativeCoeffCounts[v - 1u]);
+    uint32_t const degree = mDegrees[v];
+    for(uint32_t i = 0u; i < mTotalCoeffCount; ++i) {
+      uint32_t const exponent = (i / stride) % (degree + 1u);
+      if(exponent < degree) {  // the span is used only here, so degree 0 tolerates a span of 0
+        mGradientCoefficients(i, v) = (exponent + 1.0) * csSpanXfactor / mSpanOriginals[v] * mCoefficients[i + stride];
+      }
+      else {} // nothing to do, the highest power has no term in the derivative
+    }
+  }
+}
+
 double PolynomApprox::eval(std::vector<double> const& aVariables) const {
+  double const normalized0 = preparePowers(aVariables);
+  double       result      = 0.0;
+  evalPrepared(normalized0, mCoefficients.data(), 1u, &result);
+  return result;
+}
+
+// aVariables isn't read after preparePowers(), so aGradient may be the same vector.
+double PolynomApprox::evalWithGradient(std::vector<double> const& aVariables, std::vector<double>& aGradient) const {
+  double const normalized0 = preparePowers(aVariables);
+  double       result      = 0.0;
+  evalPrepared(normalized0, mCoefficients.data(), 1u, &result);
+  aGradient.resize(mVariableCount);
+  evalPrepared(normalized0, mGradientCoefficients.data(), mVariableCount, aGradient.data());
+  return result;
+}
+
+double PolynomApprox::preparePowers(std::vector<double> const& aVariables) const {
   if(aVariables.size() != mVariableCount) {
     throw std::invalid_argument("eval: variable count mismatch.");
   }
@@ -171,7 +211,12 @@ double PolynomApprox::eval(std::vector<double> const& aVariables) const {
     }
     ++arg;
   }
-  double result = 0.0;
+  return actualNormalized0;
+}
+
+void PolynomApprox::evalPrepared(double const aNormalized0, double const * const aSets, uint32_t const aCount,
+                                 double * const aResults) const {
+  std::fill_n(aResults, aCount, 0.0);
   uint32_t degree0 = mDegrees[0];
   std::fill_n(sActualExponents.begin(), mVariableCount, 0u);  // the rest may belong to a larger object's last call
   for(uint32_t i = 0u; i < mTotalCoeffCount; i += degree0 + 1u) {
@@ -179,7 +224,9 @@ double PolynomApprox::eval(std::vector<double> const& aVariables) const {
     for(uint32_t v = 1u; v < mVariableCount; ++v) {
       rest *= sActualPowers[v][sActualExponents[v]];
     }
-    result += rest * eval(actualNormalized0, i);
+    for(uint32_t k = 0u; k < aCount; ++k) {
+      aResults[k] += rest * evalFirst(aNormalized0, aSets + static_cast<std::size_t>(k) * mTotalCoeffCount + i);
+    }
     // Next block of coefficients: as in the fitting constructor, the second variable's exponent runs
     // fastest, then the third one's and so on. The first variable is handled inside the block by Horner.
     for(uint32_t v = 1u; v < mVariableCount; ++v) {
@@ -191,7 +238,6 @@ double PolynomApprox::eval(std::vector<double> const& aVariables) const {
       }
     }
   }
-  return result;
 }
 
 void PolynomApprox::exportTo(YAML::Emitter& aEmitter) const {
@@ -216,11 +262,10 @@ void PolynomApprox::exportTo(YAML::Emitter& aEmitter) const {
   }
 }
 
-double PolynomApprox::eval(double const aX, uint32_t const aOffset) const {
-  auto view = mCoefficients.data() + aOffset;
-  double result = view[mDegrees[0]];
+double PolynomApprox::evalFirst(double const aNormalized0, double const * const aBlock) const {
+  double result = aBlock[mDegrees[0]];
   for(uint32_t i = mDegrees[0]; i > 0u; --i) {  // no iteration for degree 0
-    result = result * aX + view[i - 1u];
+    result = result * aNormalized0 + aBlock[i - 1u];
   }
   return result;
 }
