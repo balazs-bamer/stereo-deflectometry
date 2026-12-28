@@ -54,7 +54,9 @@ public:
     // Where each ray of aRaysInMirrorSpace lands on the simulated display after the mirror, see Mirror::reflect() and
     // DisplaySimulated::getScreenHits(). std::logic_error if the mirror has no surface or the display isn't simulated.
     ScreenHits  reflectLight(Rays const& aRaysInMirrorSpace) const override;
-    Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
+    // Where each ray of aRaysInMirrorSpace meets the screen after the mirror, by Display::getLocations(), see
+    // Mirror::traceToLocations(). NaN for a ray that misses the mirror. std::logic_error if the mirror has no surface.
+    Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const override;
 
     // Writes what the constructor reads: the radius, and the spline if there is one, as the knots and
     // degrees of level 0, the refined boxes and the coefficients. The boxes rebuild the same basis with the same
@@ -69,7 +71,7 @@ public:
 
 private:
     // The spline as Mirror::reflect() takes it. Its height bound is the coefficients' range, because the truncated
-    // basis is non-negative and sums to 1.
+    // basis is non-negative and sums to 1. std::logic_error if the mirror has no surface.
     Surface getTraceSurface() const;
 };
 

@@ -225,14 +225,18 @@ Locations3d MirrorThbs::getRim(uint32_t const aCount) const {
 }
 
 ScreenHits MirrorThbs::reflectLight(Rays const& aRaysInMirrorSpace) const {
-    if(!hasSurface()) {
-        throw std::logic_error("MirrorThbs::reflectLight: the mirror has no surface");
-    }
-    else {} // nothing to do
     return traceToScreen(aRaysInMirrorSpace, getTraceSurface());
 }
 
+Locations2d MirrorThbs::reflectLocations(Rays const& aRaysInMirrorSpace) const {
+    return traceToLocations(aRaysInMirrorSpace, getTraceSurface());
+}
+
 Mirror::Surface MirrorThbs::getTraceSurface() const {
+    if(!hasSurface()) {
+        throw std::logic_error("MirrorThbs: the mirror has no surface to reflect with");
+    }
+    else {} // nothing to do
     gismo::gsMatrix<real_t> const& coefficients = mSurface.coefs();
     auto const evaluate = [this](Eigen::Matrix2Xd const& aPoints, Eigen::VectorXd& aHeights,
                                  Eigen::Matrix2Xd& aGradients) {
