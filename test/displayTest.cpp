@@ -1,6 +1,7 @@
 // Display::renderFringes into Display::mContent, renderAimingPattern set into it with Display::setContent, reading and writing the calibration node with its date,
 // DisplaySimulated reading and writing the simulated node, the cover thickness in both, and DisplayReal rejecting it. Without the calibration code DisplaySimulated requires
-// the calibration node, so the tests of other entries give one.
+// the calibration node, so the tests of other entries give one. DisplaySimulated::getPixels(): the pixel and the
+// falloff each ray sees, the panel's edges, the misses, and the hit moved by the surface deviation and the cover glass.
 
 #include "util/aimingPattern.h"
 #include "DisplayReal.h"
@@ -13,10 +14,14 @@
 #include <yaml-cpp/yaml.h>
 
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <numbers>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 
@@ -418,6 +423,198 @@ TEST_F(DisplayFringes, SetContentChecksAndCopies) {
   EXPECT_EQ(cv::countNonZero(mDisplay.getContent() != .25), 0);
   mDisplay.renderFringes(1., 0., true);
   EXPECT_EQ(cv::countNonZero(given.mData != .25), 0);
+}
+
+constexpr double csPixelSize = .5;  // mm, of the displays of getPixels' tests
+
+// A simulated display of csWidth × csHeight pixels of csPixelSize, so the panel covers x in [−2 : 2) and y in [−1 : 1).
+// Its simulated node has aCoverThickness, the surfaceDeviation coefficients aDeviation of aDeviationDegrees over the
+// panel, and the luminanceFalloff 1 − θ / 2 of the viewing angle θ in radians, see falloff().
+YAML::Node pixelsNode(std::string const& aCoverThickness, std::string const& aDeviationDegrees = "[0, 0]",
+                      std::string const& aDeviation = "[0]") {
+  return YAML::Load("{resolution: [8, 4], pixelSize: 0.5, contrast: 50, brightness: 100, whiteLuminance: 400, settleTime: 0.1, bitDepth: 8,"
+                    " simulated: {blackLevel: 0, coverThickness: " + aCoverThickness + ","
+                    " surfaceDeviation: {degrees: " + aDeviationDegrees + ", xMins: [-2, -1], spanOriginals: [4, 2], coefficients: " + aDeviation + "},"
+                    " transferFunction: {degrees: [1], xMins: [0], spanOriginals: [1], coefficients: [0.5, 0.5]},"
+                    " luminanceFalloff: {degrees: [1], xMins: [0], spanOriginals: [2], coefficients: [0.5, -0.5]}}" +
+                    calibrationEntry() + "}");
+}
+
+// The luminanceFalloff of pixelsNode(): normalized to [−1 : 1] over [0 : 2], 0.5 − 0.5 · (θ − 1).
+double falloff(double const aViewing) {
+  return 1. - .5 * aViewing;
+}
+
+// The centre of pixel (aColumn, aRow), on the plane z = 0.
+Eigen::Vector3d pixelCentre(int const aColumn, int const aRow) {
+  return {(aColumn + .5 - .5 * csWidth) * csPixelSize, (aRow + .5 - .5 * csHeight) * csPixelSize, 0.};
+}
+
+// Rays with an origin each, aOrigins[i] along aDirections[i], which are normalized here.
+deflectometry::Rays makeRays(std::vector<Eigen::Vector3d> const& aOrigins, std::vector<Eigen::Vector3d> const& aDirections) {
+  auto const          count = static_cast<Eigen::Index>(aOrigins.size());
+  deflectometry::Rays rays{static_cast<uint32_t>(count), deflectometry::Locations3d(3, count),
+                           deflectometry::Directions2d(3, static_cast<Eigen::Index>(aDirections.size()))};
+  for(std::size_t i = 0u; i < aOrigins.size(); ++i) {
+    rays.mOrigins.col(static_cast<Eigen::Index>(i)) = aOrigins[i];
+  }
+  for(std::size_t i = 0u; i < aDirections.size(); ++i) {
+    rays.mDirections.col(static_cast<Eigen::Index>(i)) = aDirections[i].normalized();
+  }
+  return rays;
+}
+
+// One ray along aDirection through aTarget, starting 50 mm before it.
+deflectometry::Rays rayThrough(Eigen::Vector3d const& aTarget, Eigen::Vector3d const& aDirection) {
+  return makeRays({aTarget - 50. * aDirection.normalized()}, {aDirection});
+}
+
+// Rays from one point to every pixel centre see their pixel, row · width + column, with the falloff of their angle to
+// the flat panel's normal.
+TEST(DisplayPixels, RaysSeeTheirPixel) {
+  deflectometry::Noise const            noise(YAML::Load("seed: 1"));
+  deflectometry::DisplaySimulated const display(pixelsNode("0"), csWavelength, noise);
+  Eigen::Vector3d const                 camera(.3, -.2, -50.);
+  std::vector<Eigen::Vector3d>          origins;
+  std::vector<Eigen::Vector3d>          directions;
+  for(int row = 0; row < csHeight; ++row) {
+    for(int column = 0; column < csWidth; ++column) {
+      origins.push_back(camera);
+      directions.push_back(pixelCentre(column, row) - camera);
+    }
+  }
+  deflectometry::Rays const       rays = makeRays(origins, directions);
+  deflectometry::ScreenHits const hits = display.getPixels(rays);
+  ASSERT_EQ(hits.mPixels.size(), directions.size());
+  ASSERT_EQ(hits.mFalloffs.size(), directions.size());
+  for(std::size_t i = 0u; i < directions.size(); ++i) {
+    EXPECT_EQ(hits.mPixels[i], static_cast<int32_t>(i)) << i;
+    double const viewing = std::acos(rays.mDirections(2, static_cast<Eigen::Index>(i)));
+    EXPECT_NEAR(hits.mFalloffs[i], falloff(viewing), 1e-6) << i;
+  }
+}
+
+// Pixel column c covers [c, c + 1) in pixel units, so the left and top edges belong to the panel, the right and bottom
+// ones don't.
+TEST(DisplayPixels, EdgesAreHalfOpen) {
+  deflectometry::Noise const            noise(YAML::Load("seed: 1"));
+  deflectometry::DisplaySimulated const display(pixelsNode("0"), csWavelength, noise);
+  Eigen::Vector3d const                 along(0., 0., 1.);
+  std::vector<std::pair<Eigen::Vector3d, int32_t>> const cases{
+      {{-2., -1., 0.}, 0}, {{1.999999, .999999, 0.}, csWidth * csHeight - 1},
+      {{2., 0., 0.}, deflectometry::ScreenHits::csMissed}, {{0., 1., 0.}, deflectometry::ScreenHits::csMissed},
+      {{-2.000001, 0., 0.}, deflectometry::ScreenHits::csMissed}, {{0., -1.000001, 0.}, deflectometry::ScreenHits::csMissed}};
+  for(auto const& [target, pixel] : cases) {
+    EXPECT_EQ(display.getPixels(rayThrough(target, along)).mPixels[0], pixel) << target.transpose();
+  }
+}
+
+// A ray misses, with no pixel and no light, if it travels away from the screen or along it, starts behind it, meets it
+// outside the panel, or isn't a number.
+TEST(DisplayPixels, MissesSeeNothing) {
+  deflectometry::Noise const            noise(YAML::Load("seed: 1"));
+  deflectometry::DisplaySimulated const display(pixelsNode("0"), csWavelength, noise);
+  double const                          nan = std::numeric_limits<double>::quiet_NaN();
+  Eigen::Vector3d const                 front(0., 0., -10.);
+  deflectometry::Rays const             rays = makeRays(
+      {front, front, {0., 0., 10.}, front, {nan, 0., -10.}, front},
+      {{0., 0., -1.}, {1., 0., 0.}, {0., 0., 1.}, Eigen::Vector3d(3., 0., 0.) - front, {0., 0., 1.}, {0., nan, 1.}});
+  deflectometry::ScreenHits const hits = display.getPixels(rays);
+  ASSERT_EQ(hits.mPixels.size(), 6u);
+  for(std::size_t i = 0u; i < hits.mPixels.size(); ++i) {
+    EXPECT_EQ(hits.mPixels[i], deflectometry::ScreenHits::csMissed) << i;
+    EXPECT_EQ(hits.mFalloffs[i], 0.f) << i;
+  }
+}
+
+// The falloff's variable is the viewing angle in radians: 0.6 rad gives 1 − 0.3.
+TEST(DisplayPixels, FalloffTakesTheViewingAngleInRadians) {
+  deflectometry::Noise const            noise(YAML::Load("seed: 1"));
+  deflectometry::DisplaySimulated const display(pixelsNode("0"), csWavelength, noise);
+  deflectometry::ScreenHits const       straight = display.getPixels(rayThrough(pixelCentre(4, 2), {0., 0., 1.}));
+  deflectometry::ScreenHits const       oblique  = display.getPixels(rayThrough(pixelCentre(4, 2),
+                                                                                {std::sin(.6), 0., std::cos(.6)}));
+  EXPECT_EQ(straight.mPixels[0], 2 * csWidth + 4);
+  EXPECT_EQ(oblique.mPixels[0], 2 * csWidth + 4);
+  EXPECT_FLOAT_EQ(straight.mFalloffs[0], 1.f);
+  EXPECT_FLOAT_EQ(oblique.mFalloffs[0], .7f);
+}
+
+// The hit is checked to 1 µm: rays aimed just inside both edges of column 3 must see it, those just outside them the
+// neighbours. aColumnAt(x) is the column a ray sees that should meet the layer at x.
+template<typename tColumnAt>
+void expectHitWithinAMicron(tColumnAt const& aColumnAt) {
+  double constexpr cLeft    = -.5;  // the left edge of column 3, its right edge is 0
+  double constexpr cMicron  = 1e-3;
+  EXPECT_EQ(aColumnAt(cLeft - cMicron), 2);
+  EXPECT_EQ(aColumnAt(cLeft + cMicron), 3);
+  EXPECT_EQ(aColumnAt(-cMicron), 3);
+  EXPECT_EQ(aColumnAt(cMicron), 4);
+}
+
+// A layer 0.5 mm behind the plane z = 0 moves a ray at 45° by 0.5 mm, and a tilted layer tilts the normal the falloff
+// is measured from.
+TEST(DisplayPixels, DeviationMovesTheHitAndTiltsTheNormal) {
+  deflectometry::Noise const            noise(YAML::Load("seed: 1"));
+  deflectometry::DisplaySimulated const flat(pixelsNode("0"), csWavelength, noise);
+  deflectometry::DisplaySimulated const deep(pixelsNode("0", "[0, 0]", "[0.5]"), csWavelength, noise);
+  Eigen::Vector3d const                 diagonal(1., 0., 1.);
+  EXPECT_EQ(flat.getPixels(rayThrough(pixelCentre(2, 1), diagonal)).mPixels[0], csWidth + 2);
+  deflectometry::ScreenHits const       moved = deep.getPixels(rayThrough(pixelCentre(2, 1), diagonal));
+  EXPECT_EQ(moved.mPixels[0], csWidth + 3);
+  EXPECT_NEAR(moved.mFalloffs[0], falloff(std::numbers::pi / 4.), 1e-6);
+  expectHitWithinAMicron([&](double const aX) {  // row 1
+    return deep.getPixels(rayThrough({aX - .5, -.25, 0.}, diagonal)).mPixels[0] - csWidth;
+  });
+  // z = 0.01 · x: normalized x is x / 2, so the coefficient is 0.02.
+  double constexpr                      slope = .01;
+  deflectometry::DisplaySimulated const tilted(pixelsNode("0", "[1, 0]", "[0, 0.02]"), csWavelength, noise);
+  // A ray at 45° through (p, y, 0) meets it at x = p / (1 − slope).
+  expectHitWithinAMicron([&](double const aX) {  // row 2
+    return tilted.getPixels(rayThrough({(1. - slope) * aX, .25, 0.}, diagonal)).mPixels[0] - 2 * csWidth;
+  });
+  deflectometry::ScreenHits const       straight = tilted.getPixels(rayThrough(pixelCentre(4, 2), {0., 0., 1.}));
+  EXPECT_EQ(straight.mPixels[0], 2 * csWidth + 4);
+  EXPECT_NEAR(straight.mFalloffs[0], falloff(std::atan(slope)), 1e-6);
+  deflectometry::ScreenHits const       normal = tilted.getPixels(rayThrough(pixelCentre(4, 2), {-slope, 0., 1.}));
+  EXPECT_EQ(normal.mPixels[0], 2 * csWidth + 4);
+  EXPECT_NEAR(normal.mFalloffs[0], 1., 1e-6);
+}
+
+// 2 mm of glass of index 1.5: a ray at 45° meets the glass's top, refracts to asin(sin 45° / 1.5), and meets the layer
+// 2 · tan of that further, not 2 · tan 45°. The falloff takes the angle in air. A straight ray isn't moved.
+TEST(DisplayPixels, CoverGlassRefractsAtItsTop) {
+  deflectometry::Noise const            noise(YAML::Load("seed: 1"));
+  deflectometry::DisplaySimulated const bare(pixelsNode("0"), csWavelength, noise);
+  deflectometry::DisplaySimulated const covered(pixelsNode("2"), csWavelength, noise);
+  double constexpr                      thickness = 2.;
+  double const                          incidence = std::numbers::pi / 4.;
+  double const                          inGlass   = std::asin(std::sin(incidence) / 1.5);
+  Eigen::Vector3d const                 target    = pixelCentre(3, 1);
+  Eigen::Vector3d const                 top(target.x() - thickness * std::tan(inGlass), target.y(), -thickness);
+  Eigen::Vector3d const                 direction(std::sin(incidence), 0., std::cos(incidence));
+  deflectometry::ScreenHits const       refracted = covered.getPixels(rayThrough(top, direction));
+  EXPECT_EQ(refracted.mPixels[0], csWidth + 3);
+  EXPECT_NEAR(refracted.mFalloffs[0], falloff(incidence), 1e-6);
+  expectHitWithinAMicron([&](double const aX) {  // row 1
+    return covered.getPixels(rayThrough({aX - thickness * std::tan(inGlass), -.25, -thickness}, direction)).mPixels[0]
+           - csWidth;
+  });
+  int const bareColumn = static_cast<int>(std::floor((top.x() + thickness) / csPixelSize + .5 * csWidth));
+  ASSERT_NE(bareColumn, 3);
+  EXPECT_EQ(bare.getPixels(rayThrough(top, direction)).mPixels[0], csWidth + bareColumn);
+  EXPECT_EQ(covered.getPixels(rayThrough(pixelCentre(5, 2), {0., 0., 1.})).mPixels[0], 2 * csWidth + 5);
+}
+
+// Every ray needs its own origin. No rays give no hits.
+TEST(DisplayPixels, OriginsMustMatchTheDirections) {
+  deflectometry::Noise const            noise(YAML::Load("seed: 1"));
+  deflectometry::DisplaySimulated const display(pixelsNode("0"), csWavelength, noise);
+  Eigen::Vector3d const                 along(0., 0., 1.);
+  EXPECT_THROW(display.getPixels(makeRays({{0., 0., -1.}, {0., 0., -1.}}, {along, along, along})), std::invalid_argument);
+  deflectometry::ScreenHits const       none = display.getPixels(makeRays({}, {}));
+  EXPECT_TRUE(none.mPixels.empty());
+  EXPECT_TRUE(none.mFalloffs.empty());
 }
 
 } // namespace

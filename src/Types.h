@@ -7,6 +7,7 @@
 #include <opencv2/core/mat.hpp>
 
 #include <array>
+#include <cstdint>
 #include <vector>
 #include <unordered_map>
 
@@ -38,6 +39,21 @@ struct Rays {
     uint32_t     mStartCount;
     Locations3d  mOrigins;
     Directions2d mDirections;
+};
+
+// Where rays meet the display's emitting layer, from DisplaySimulated::getPixels(), one entry per ray in the order of
+// the rays. It doesn't depend on what the display shows, so the simulated camera computes it once per pose, and every
+// pattern only looks up the pixels.
+struct ScreenHits {
+    // In mPixels for a ray that sees no pixel of the panel.
+    static constexpr int32_t csMissed = -1;
+
+    // The pixel each ray sees, row · width + column of DisplayContent::mData, or csMissed.
+    std::vector<int32_t> mPixels;
+    // The simulated luminance falloff at each ray's viewing angle, the factor its pixel's luminance is seen with, 0 for
+    // a missed ray. A float, to halve the cache: its relative error of 6·10⁻⁸ moves a bundle's centroid on the screen by
+    // far less than a nanometre.
+    std::vector<float>   mFalloffs;
 };
 
 // Pixels and their corresponding 2D locations in world coordinates. As in 3D, but z=0.

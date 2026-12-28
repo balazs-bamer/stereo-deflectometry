@@ -84,6 +84,7 @@ Capture, decoding and the fit are still TODOs in the code. Where this file descr
   - A benchmark gave three rules. Per-ray loops are 3–7× faster than Eigen expressions over the whole batch. The memory layout makes no difference once memory bandwidth limits. `-march=native` doubled the time on the development machine's Ivy Bridge CPU, so it isn't used.
   - A row-major 3×N matrix (struct of arrays) is the fallback if vector math ever dominates. The THB evaluation costs far more.
 - **Every calibrated function is a `PolynomApprox`.** It stores normalized variables, a degree per variable, and the fit error, so the accuracy travels with the data.
+  - Its gradient is exact, not a finite difference: `evalWithGradient()` evaluates derivative coefficients that the fit, the YAML constructor and `constant()` derive from the coefficients. They are never written, so the file stays as it was and can't contradict them.
 - **Own ray tracer in double precision, not Blender or Mitsuba.**
   - It intersects the THB surface directly, by Newton's method along the ray. The ground truth is then the surface itself. A renderer needs a triangle mesh whose interpolated normals don't belong to its flat faces.
   - Renderers work in single precision. Their tone mapping, denoising and pixel filters bias the phase. Their thin-lens camera has no real entrance pupil, distortion or pupil aberration.
@@ -325,7 +326,7 @@ Signal paths, as in `Display.h` and `Camera.h` (the steps marked "sim" run only 
 
 - `Deflectometry` may split into `acquire()` and `reconstruct()`, with a saved dataset between them: capture once, reconstruct many times.
 - itom's `GLDisplay` switches patterns asynchronously, with vsync off, 8-bit textures and X11-only placement. A display plugin of our own would fix these: vsync, waiting for the frame swap plus the settle time, full screen on a chosen monitor, optionally 10 bits.
-- The screen's cover glass is read and written (`coverThickness`), but nothing refracts at it yet: the rendering and the backtrace still see the bare pixels.
+- The screen's cover glass (`coverThickness`): the simulated display refracts at its top (`DisplaySimulated::getPixels()`), but the backtrace (`Display::getLocations()`) still sees the bare pixels.
 - Visualization: a VTK view in the GUI, and optionally a glTF export for Blender. Field-of-view pyramids from the real backtrace rays of the border pixels.
 - Whether the direct-view band pins the pose down to the µrad level is a simulation question. The band should be as large and spread as possible, ideally overlapping the screen region the reflections use.
 - The test setup views the mirror at about 71° from its normal. There the left–right slope moves the reflected ray only 0.37 times as far as the front–back slope does, so its noise and calibration errors grow almost threefold. Both cameras look from the front, so stereo doesn't help. A less oblique view would also give more rows on the mirror and need less depth of field. How far the cameras can move toward the mirror's normal without blocking the screen or losing the direct-view band is a simulation question.
