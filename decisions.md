@@ -59,7 +59,10 @@ Capture, decoding and the fit are still TODOs in the code. Where this file descr
   - Results don't depend on the thread count. Chunk boundaries depend only on the chunk size, each chunk seeds its own random generator, and partial sums are kept per chunk and added up in chunk order. So one thread and many give bit-identical images and fits, and tests can run on one thread.
   - Progress and cancellation as in `run()`. Every thread checks for cancellation before each chunk. Only the calling thread reports progress, so it never goes back. The first exception, `Cancelled` included, stops the loop and comes back to the caller.
   - One loop at a time. A nested loop, or one from a second thread, runs serially in its own thread. So nesting can't deadlock, and the aiming preview doesn't wait for a running fit.
-  - The code the chunks call must be thread safe. `PolynomApprox::eval()` keeps its scratch memory `thread_local`. G+Smo's spline evaluation should only read, because `gsHTensorBasis` adds levels to its `mutable` bases only for levels it lacks. ThreadSanitizer is to confirm this once a loop calls it.
+  - The code the chunks call must be thread safe. `PolynomApprox::eval()` keeps its scratch memory `thread_local`.
+  - Evaluating a finished THB spline only reads. `test/thbSplineThreadsTest` evaluates a three-level spline from the pool: the surface with its derivatives, and the basis with its active functions and the level at a point. ThreadSanitizer reports nothing inside G+Smo or Eigen.
+  - The one hazard is `gsHTensorBasis::needLevel()`. A call that names a level the basis lacks, such as `tensorLevel()`, `numKnots()` or `knot()`, adds it to the `mutable` `m_bases`, and two threads doing so race (a probe got 26 reports). So parallel code asks only for levels up to `maxLevel()`, which construction and refinement create. Refining is never parallel.
+  - `-DDEFLECTOMETRY_SANITIZER=thread` instruments every target and G+Smo, in a build directory of its own. A race then fails the test with exit code 66. itom, Qt, OpenCV and GoogleTest stay uninstrumented, so the GUI isn't checked this way.
   - Rejected:
     - a fixed range per thread: it balances badly, and passes on neither exceptions nor progress;
     - oneTBB: its default partitioner chooses chunk boundaries at run time, and it would be a new dependency for the public build;

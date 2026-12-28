@@ -173,6 +173,24 @@ else()
     message(STATUS "Calibration: off")
 endif()
 
+# A sanitizer for GCC or Clang, as -fsanitize= takes it: thread, or address,undefined for example. Empty: none.
+# It instruments every target from here on, the submodules included, and G+Smo, whose spline code runs inside the
+# parallel loops. itom, Qt, OpenCV and GoogleTest stay uninstrumented, so a sanitized GUI reports false races: use it
+# for the tests and the CLI. Use a build directory of its own, as the instrumented code runs several times slower.
+set(DEFLECTOMETRY_SANITIZER "" CACHE STRING "Sanitizer to build with, e.g. thread or address,undefined; empty for none")
+set(GISMO_SANITIZER_ARGS "")
+if(DEFLECTOMETRY_SANITIZER)
+    set(SANITIZER_FLAGS "-fsanitize=${DEFLECTOMETRY_SANITIZER}" -fno-omit-frame-pointer)
+    add_compile_options(${SANITIZER_FLAGS})
+    add_link_options("-fsanitize=${DEFLECTOMETRY_SANITIZER}")
+    # G+Smo links its library with -z defs, so the sanitizer's runtime must be linked there too.
+    list(JOIN SANITIZER_FLAGS " " SANITIZER_FLAGS_STRING)
+    set(GISMO_SANITIZER_ARGS
+        "-DCMAKE_CXX_FLAGS:STRING=${SANITIZER_FLAGS_STRING}"
+        "-DCMAKE_SHARED_LINKER_FLAGS:STRING=-fsanitize=${DEFLECTOMETRY_SANITIZER}")
+    message(STATUS "Sanitizer: ${DEFLECTOMETRY_SANITIZER}")
+endif()
+
 # yaml-cpp: static library. Its tests and install rules are off anyway when it is not the top-level
 # project. It requires CMake 3.15, so option() takes these plain variables.
 set(YAML_CPP_BUILD_TOOLS OFF)
@@ -218,6 +236,7 @@ ExternalProject_Add(gismoProject
         -DGISMO_BUILD_UNITTESTS:BOOL=OFF
         -DGISMO_Eigen:STRING=Find
         "-DEigen_DIR:PATH=${EIGEN5_INCLUDE_DIR}"
+        ${GISMO_SANITIZER_ARGS}  # nothing without DEFLECTOMETRY_SANITIZER, so other builds keep their G+Smo
     BUILD_COMMAND   "${CMAKE_COMMAND}" --build <BINARY_DIR> --target gismo # not gismo_static
     CONFIGURE_HANDLED_BY_BUILD ON
     BUILD_ALWAYS     ON

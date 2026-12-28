@@ -15,6 +15,12 @@
 #include <vector>
 
 
+// Notes on G+Smo's spline evaluation from the pool:
+// Calls that name a level beyond maxLevel() (tensorLevel(), numKnots(), knot() and others)
+// change the basis. Evaluation only uses existing levels, so it's safe.
+// The rule for parallel code: ask only for levels up to maxLevel(), and never refine while
+// other threads evaluate.
+
 namespace deflectometry {
 
 // Runs the chunks of a loop on persistent worker threads and on the calling thread. Deflectometry owns one for the
