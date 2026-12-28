@@ -155,8 +155,8 @@ public:
 
     // The effective focal length in mm. Calibrated: derived from the calibration with the thin-lens equation
     // f = s·m / (1 + m) for the object imaged at the image centre. s = conjugatePointZ is its distance from the
-    // entrance pupil plane, and the magnification m is the mean of the inverse central differences of conjugatePointX
-    // over x and of conjugatePointY over y. It puts both principal planes in the entrance pupil, so it is only
+    // entrance pupil plane, and the magnification m is the mean of the inverse derivatives of conjugatePointX over x
+    // and of conjugatePointY over y. It puts both principal planes in the entrance pupil, so it is only
     // approximate: 24.88 mm for the test files' ideal calibration of their Tessar, which traces 24.81 mm. NaN if the
     // calibration doesn't image the centre in front of the camera with a positive magnification.
     // Uncalibrated: mFocalLength, 0 if unknown.
