@@ -51,7 +51,9 @@ public:
     void setCameraPositions(CameraPositions const& aCameraPositions) { mCameraPositions = aCameraPositions; }
     void setCamera(Camera * const aCamera) { mCamera = aCamera; }
 
-    Values      reflectLight(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
+    // Where each ray of aRaysInMirrorSpace lands on the simulated display after the mirror, see Mirror::reflect() and
+    // DisplaySimulated::getScreenHits(). std::logic_error if the mirror has no surface or the display isn't simulated.
+    ScreenHits  reflectLight(Rays const& aRaysInMirrorSpace) const override;
     Locations2d reflectLocations(Rays const& aRaysInMirrorSpace) const override { return {}; } // TODO
 
     // Writes what the constructor reads: the radius, and the spline if there is one, as the knots and
@@ -64,6 +66,11 @@ public:
     // This is also the place for the stereo depth search in rough-algorithm-plan
     // Returns σ²(JᵀJ)⁻¹
     cv::Mat     fit(StereoPixelLocations const& aSeenLocations);
+
+private:
+    // The spline as Mirror::reflect() takes it. Its height bound is the coefficients' range, because the truncated
+    // basis is non-negative and sums to 1.
+    Surface getTraceSurface() const;
 };
 
 } // namespace deflectometry

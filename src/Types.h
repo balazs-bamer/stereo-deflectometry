@@ -41,7 +41,7 @@ struct Rays {
     Directions2d mDirections;
 };
 
-// Where rays meet the display's emitting layer, from DisplaySimulated::getPixels(), one entry per ray in the order of
+// Where rays meet the display's emitting layer, from DisplaySimulated::getScreenHits(), one entry per ray in the order of
 // the rays. It doesn't depend on what the display shows, so the simulated camera computes it once per pose, and every
 // pattern only looks up the pixels.
 struct ScreenHits {

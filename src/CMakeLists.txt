@@ -274,6 +274,7 @@ add_library(deflectometryCore STATIC
     DisplaySimulated.h
     DisplaySimulated.cpp
     Mirror.h
+    Mirror.cpp
     MirrorThbs.h
     MirrorThbs.cpp
     PhaseMeasure.h

@@ -45,14 +45,14 @@ void DisplaySimulated::exportEntries(YAML::Emitter& aEmitter) const {
     else {} // nothing to do
 }
 
-ScreenHits DisplaySimulated::getPixels(Rays const& aRaysInWorldSpace) const {
+ScreenHits DisplaySimulated::getScreenHits(Rays const& aRaysInWorldSpace) const {
     Locations3d const&  origins    = aRaysInWorldSpace.mOrigins;
     Directions2d const& directions = aRaysInWorldSpace.mDirections;
     if(origins.cols() != directions.cols()) {
-        throw std::invalid_argument("DisplaySimulated::getPixels: every ray needs its own origin");
+        throw std::invalid_argument("DisplaySimulated::getScreenHits: every ray needs its own origin");
     }
     else if(static_cast<uint64_t>(mWidth) * mHeight > static_cast<uint64_t>(std::numeric_limits<int32_t>::max())) {
-        throw std::length_error("DisplaySimulated::getPixels: too many pixels for ScreenHits' 32-bit index");
+        throw std::length_error("DisplaySimulated::getScreenHits: too many pixels for ScreenHits' 32-bit index");
     }
     else {} // nothing to do
     auto const count = static_cast<std::size_t>(directions.cols());

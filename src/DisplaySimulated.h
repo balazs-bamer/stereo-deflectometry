@@ -11,7 +11,7 @@ protected:
     static constexpr char csYamlKeyBlackLevel[] = "blackLevel";
     // The cover glass's refractive index, as everywhere for coverThickness.
     static constexpr double   csCoverGlassIndex      = 1.5;
-    // getPixels() meets the surface by fixed-point iteration along the ray: the step in mm that ends it, and the most
+    // getScreenHits() meets the surface by fixed-point iteration along the ray: the step in mm that ends it, and the most
     // iterations, after which the ray misses.
     static constexpr double   csHitTolerance         = 1e-9;
     static constexpr uint32_t csHitIterationsMax     = 50u;
@@ -25,7 +25,7 @@ protected:
     // Turns mContent into luminance, see getSimulatedLuminance().
     // input and output is [0 : 1]
     PolynomApprox mSimulatedTransferFunction{ {0.0, 1.0}, {PolynomApprox::Var({0.0, 1.0}, 1u)}};
-    // getPixels() gives it for each ray.
+    // getScreenHits() gives it for each ray.
     // input is the incidence [0 : pi/2], output is a factor in [0 : 1]
     PolynomApprox mSimulatedLuminanceFalloff{ {1.0}, {PolynomApprox::Var({0.0}, 0u)}};
     // Added to the output of mSimulatedTransferFunction, relative to display white: 1 / contrast ratio, in [0 : 1).
@@ -55,7 +55,7 @@ public:
     // - A ray misses if it doesn't travel into the screen (+z), meets the layer outside the panel or behind its
     //   origin, or the iteration doesn't converge, which only a ray grazing a steep deviation can cause.
     // Thread safe. It reads neither mContent nor anything a render changes.
-    ScreenHits  getPixels(Rays const& aRaysInWorldSpace) const;
+    ScreenHits  getScreenHits(Rays const& aRaysInWorldSpace) const;
     Locations2d getLocations(Rays const& aRaysInWorldSpace) const override { return {}; } // TODO
     void        renderCameraCalibrationSpot(double const aWorldX, double const aWorldY, double const aRadius) override {} // TODO
     void        renderGammaCalibrationPattern() override {} // TODO
@@ -66,7 +66,7 @@ public:
     void exportEntries(YAML::Emitter& aEmitter) const override;
 
 private:
-    // Scratch for PolynomApprox, one per getPixels() call, so it allocates once.
+    // Scratch for PolynomApprox, one per getScreenHits() call, so it allocates once.
     struct Scratch {
         std::vector<double> mVariables = std::vector<double>(2u);  // x, y
         std::vector<double> mGradient  = std::vector<double>(2u);
@@ -79,7 +79,7 @@ private:
                               Scratch& aScratch) const;
     // The unit normal of the layer at (aX, aY), pointing into the screen, from the deviation's gradient.
     Eigen::Vector3d getNormal(double const aX, double const aY, Scratch& aScratch) const;
-    // What getPixels() gives for one ray. False if the ray misses, then aPixel and aFalloff are left alone.
+    // What getScreenHits() gives for one ray. False if the ray misses, then aPixel and aFalloff are left alone.
     bool            trace(Eigen::Vector3d const& aOrigin, Eigen::Vector3d const& aDirection, Scratch& aScratch,
                           int32_t& aPixel, float& aFalloff) const;
 };
